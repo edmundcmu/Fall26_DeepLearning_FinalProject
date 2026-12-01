@@ -1,8 +1,10 @@
 """Pinned Cu/H frames and the locked selector split (IDL §3.2, §4.1).
 
-PSEUDOCODE: interfaces and steps only; bodies are not implemented yet.
 Reads the cell-family split prepared in i-x20/uma_cuh_baseline (500/100/200),
 not the ColabFit pilot data used by uma_cuh_uma_m_baseline.py.
+
+Status: composition_key and CuHData are implemented (merged from the Full /
+Random LoRA runs in RandomLoRA/training/src). SelectorSplit is still PSEUDOCODE.
 """
 from __future__ import annotations
 
@@ -19,29 +21,92 @@ def composition_key(atoms) -> tuple[int, int]:
     Used instead of formula strings: manifest.json writes "H2Cu54" while
     ase.Atoms.get_chemical_formula() returns "Cu54H2".
     """
-    # n_cu = count of atoms.numbers == 29; n_h = count of atoms.numbers == 1
-    # assert n_cu + n_h == len(atoms)   (only Cu and H are expected)
-    raise NotImplementedError
+    import numpy as np
+
+    n_cu = int(np.count_nonzero(atoms.numbers == 29))
+    n_h = int(np.count_nonzero(atoms.numbers == 1))
+
+    if n_cu + n_h != len(atoms):
+        raise ValueError("Unexpected element in Cu/H dataset")
+
+    return n_cu, n_h
 
 
 class CuHData:
-    """Loads the prepared frames and checks them against manifest.json."""
+    """Loads the prepared frames and checks them against manifest.json.
+
+    load() verifies the file sha256, frame count, source_index set, Cu54 / Cu54H2
+    compositions and finite DFT labels. Test frames need unlock_test=True: only the
+    final locked evaluation reads test (IDL §3.2). Every frame keeps
+    atoms.info["source_index"], the join key used by every later file.
+    """
 
     def __init__(self, prepared_dir: Path = PREPARED_DIR):
-        # self.dir = prepared_dir
-        # self.manifest = json.loads((prepared_dir / "manifest.json").read_text())
-        raise NotImplementedError
+        import json
+
+        self.dir = Path(prepared_dir)
+        self.manifest = json.loads(
+            (self.dir / "manifest.json").read_text()
+        )
 
     def load(self, split: str, unlock_test: bool = False) -> list:
-        # assert split in {"train", "val", "test"}
-        # if split == "test" and not unlock_test: refuse; only the final locked
-        #     evaluation reads test (IDL §3.2)
-        # path = self.dir / split / "structures.extxyz"
-        # assert sha256(path) == self.manifest["file_sha256"][split]
-        # frames = ase.io.read(path, ":")
-        # every frame keeps atoms.info["source_index"]: the join key used by
-        #     every later file (U0 predictions, probe responses, split lists)
-        raise NotImplementedError
+        import hashlib
+        import numpy as np
+        from ase.io import read
+
+        if split not in {"train", "val", "test"}:
+            raise ValueError(f"Unknown split: {split}")
+
+        if split == "test" and not unlock_test:
+            raise PermissionError(
+                "Test set is locked until final evaluation"
+            )
+
+        path = self.dir / split / "structures.extxyz"
+
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        expected_sha = self.manifest["file_sha256"][split]
+
+        if digest != expected_sha:
+            raise ValueError(f"SHA256 mismatch for {split}")
+
+        frames = read(str(path), index=":")
+
+        expected_count = self.manifest["selected_counts"][split]
+        if len(frames) != expected_count:
+            raise ValueError(f"Incorrect frame count: {split}")
+
+        actual_ids = [int(a.info["source_index"]) for a in frames]
+
+        if len(actual_ids) != len(set(actual_ids)):
+            raise ValueError(f"Duplicate source_index in {split}")
+
+        expected_ids = {
+            int(item["source_index"])
+            for item in self.manifest["structures"]
+            if item["split"] == split
+        }
+
+        if set(actual_ids) != expected_ids:
+            raise ValueError(f"Manifest mismatch for {split}")
+
+        for atoms in frames:
+            n_cu, n_h = composition_key(atoms)
+
+            if n_cu != 54 or n_h not in (0, 2):
+                raise ValueError("Unexpected composition")
+
+            energy = atoms.get_potential_energy()
+            forces = atoms.get_forces(apply_constraint=False)
+
+            if (
+                not np.isfinite(energy)
+                or forces.shape != (len(atoms), 3)
+                or not np.isfinite(forces).all()
+            ):
+                raise ValueError("Invalid DFT labels")
+
+        return frames
 
 
 @dataclass(frozen=True)

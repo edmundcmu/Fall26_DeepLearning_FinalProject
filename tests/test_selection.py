@@ -27,19 +27,8 @@ def test_budget_is_never_exceeded():
     ...
 
 
-def test_row_weights_reproduce_eq2():
-    # sum((row_weights(stack) * residual) ** 2) == numpy_value(residual)
-    ...
-
-
-def test_numpy_and_torch_objective_agree():
-    # same predictions and labels -> numpy_value == torch_loss within 1e-10
-    ...
-
-
-def test_calibration_refuses_non_training_frames():
-    # EnergyCalibration.fit with a val/test source_index raises
-    ...
+# test_row_weights_reproduce_eq2, test_numpy_and_torch_objective_agree and
+# test_calibration_refuses_non_training_frames are implemented in tests/test_objective.py.
 
 
 def test_selector_split_is_reproducible_and_disjoint():
