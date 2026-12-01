@@ -27,17 +27,20 @@ class EnergyCalibration:
     provenance: dict  # U0 checkpoint sha256, train file sha256, statistic used
 
     @classmethod
-    def fit(cls, train_frames, u0_energy, u0_forces, statistic="rms"):
-        """Fit offsets and sigma_* from U0 predictions on the 500 TRAIN frames only.
+    def fit(cls, train_frames, u0_energy, u0_forces, statistic="rms", prepared_dir=None):
+        """Fit offsets and sigma_* from U0 predictions on TRAIN frames only.
 
-        Refuses frames whose source_index is not in the train manifest.
+        Refuses frames whose source_index is not in the train manifest of
+        prepared_dir (default: data.PREPARED_DIR, the full split; pass
+        data.LEGACY_PREPARED_DIR for the 500/100/200 runs).
         offsets[c] = mean over train frames of composition c of (E_U0 - E_DFT);
         aligned energy = E_U0 - offsets[c]. sigma_* = rms (or std) of the aligned
         energy residuals and of every H / Cu force component residual.
         """
         import hashlib
         import json
-        from .data import PREPARED_DIR, composition_key
+        from pathlib import Path
+        from .data import PREPARED_DIR, REPO_ROOT, composition_key
 
         if statistic not in ("rms", "std"):
             raise ValueError("statistic must be rms or std")
@@ -45,7 +48,7 @@ class EnergyCalibration:
             raise ValueError("Empty training data")
 
         manifest = json.loads(
-            (PREPARED_DIR / "manifest.json").read_text()
+            (Path(prepared_dir or PREPARED_DIR) / "manifest.json").read_text()
         )
         allowed = {
             int(item["source_index"])
@@ -100,7 +103,7 @@ class EnergyCalibration:
                 raise ValueError("Invalid scale")
             return value
 
-        baseline_dir = PREPARED_DIR.parents[3] / "experiments/uma_cuh_baseline"
+        baseline_dir = REPO_ROOT / "experiments/uma_cuh_baseline"
         metrics = json.loads(
             (baseline_dir / "reports/U0_val/metrics.json").read_text()
         )
@@ -222,11 +225,12 @@ class SpeciesBalancedObjective:
     - "population_unbiased": scale w_h by (H-frame fraction of the batch) /
       (H-frame fraction of the train split), so the expected H weight over random
       batches equals w_h. Used by the Full / Random LoRA runs; not yet listed in
-      configs/adapter_selection.yaml.
+      configs/adapter_selection.yaml. The train split is read from prepared_dir
+      (default: data.PREPARED_DIR, the full split).
     """
 
     def __init__(self, calibration, weights=(0.10, 0.45, 0.45),
-                 no_h_policy="renormalize"):
+                 no_h_policy="renormalize", prepared_dir=None):
         self.calibration = calibration
         self.weights = tuple(float(w) for w in weights)
 
@@ -242,10 +246,11 @@ class SpeciesBalancedObjective:
 
         if no_h_policy == "population_unbiased":
             import json
+            from pathlib import Path
             from .data import PREPARED_DIR
 
             manifest = json.loads(
-                (PREPARED_DIR / "manifest.json").read_text()
+                (Path(prepared_dir or PREPARED_DIR) / "manifest.json").read_text()
             )
             rows = [
                 item for item in manifest["structures"]

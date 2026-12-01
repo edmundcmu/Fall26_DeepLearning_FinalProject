@@ -29,11 +29,7 @@ def test_budget_is_never_exceeded():
 
 # test_row_weights_reproduce_eq2, test_numpy_and_torch_objective_agree and
 # test_calibration_refuses_non_training_frames are implemented in tests/test_objective.py.
-
-
-def test_selector_split_is_reproducible_and_disjoint():
-    # same seed -> identical lists; selector_dev and checkpoint_val disjoint; 32/18 per half
-    ...
+# The SelectorSplit tests are implemented in tests/test_data.py.
 
 
 def test_random_masks_are_predeclared_and_reproducible():
