@@ -1,0 +1,57 @@
+{
+  "evaluation_split": "full test cell family",
+  "n_configurations": 1035,
+  "H_containing_frames": 601,
+  "Cu_only_frames": 434,
+  "raw_total_energy_mae_eV_per_config": 1.2719626934509054,
+  "train_aligned_total_energy_mae_eV_per_config": 0.6486464218143607,
+  "force_H_component_mae_eV_per_A": 0.04054212133021497,
+  "force_Cu_component_mae_eV_per_A": 0.016643723323688537,
+  "H_force_mae_per_frame_median": 0.025208861810951295,
+  "H_force_mae_per_frame_p90": 0.06399944371744788,
+  "H_force_mae_top10_share_of_total_H_error": 0.21212501465988046,
+  "H_H_distance_vs_H_mae_pearson": -0.147801532514902,
+  "H_Cu_distance_vs_H_mae_pearson": 0.02010875341591606,
+  "H_bond_distance_bins_A": {
+    "<0.9": {
+      "n": 313,
+      "mean_H_component_mae_eV_per_A": 0.05277692955649086
+    },
+    "0.9\u20131.6": {
+      "n": 154,
+      "mean_H_component_mae_eV_per_A": 0.02476118851116628
+    },
+    "\u22651.6": {
+      "n": 134,
+      "mean_H_component_mae_eV_per_A": 0.030100096548939942
+    }
+  },
+  "composition": {
+    "H2Cu54": {
+      "n": 601,
+      "raw_E_MAE_eV": 1.8201129294784937,
+      "aligned_E_MAE_eV": 0.6435381759619828,
+      "raw_E_mean_signed_error_eV": -1.8201129294784937,
+      "aligned_E_mean_signed_error_eV": 0.6435381759619828,
+      "raw_E_residual_std_eV": 0.13384181663621333,
+      "pair_count": 180300,
+      "pairwise_deltaE_MAE_eV": 0.15143645164341887,
+      "pairwise_deltaE_RMSE_eV": 0.18943858072534164,
+      "pairwise_deltaE_pearson_correlation": 0.9945921623371582
+    },
+    "Cu54": {
+      "n": 434,
+      "raw_E_MAE_eV": 0.5128882882606278,
+      "aligned_E_MAE_eV": 0.6557202830062481,
+      "raw_E_mean_signed_error_eV": 0.5128882882606278,
+      "aligned_E_mean_signed_error_eV": 0.6557202830062481,
+      "raw_E_residual_std_eV": 0.07562074625252356,
+      "pair_count": 93961,
+      "pairwise_deltaE_MAE_eV": 0.08438217169366821,
+      "pairwise_deltaE_RMSE_eV": 0.10706730551320459,
+      "pairwise_deltaE_pearson_correlation": 0.9964688966590892
+    }
+  },
+  "relative_energy_definition": "All unordered pairs of distinct test-family configurations WITHIN each composition, \u0394E=E_B-E_A; pairs share configurations and are NOT independent observations",
+  "geometry_definition": "H-H distance and closest H-Cu distance use minimum-image convention on the stored periodic cell"
+}
