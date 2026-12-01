@@ -9,7 +9,10 @@ i-x20/uma_cuh_baseline/data (not the ColabFit pilot data of uma_cuh_uma_m_baseli
   (scripts/prepare_data.py) behind the existing U0, Full LoRA and Random LoRA runs.
   Every legacy frame is in the same split of the full data.
 
-Status: composition_key, CuHData and SelectorSplit are implemented.
+Every stage reads its frames by name through load_datasets() / load_dataset(); the
+seven names are listed in DATASETS.
+
+Status: composition_key, CuHData, SelectorSplit and load_datasets are implemented.
 """
 from __future__ import annotations
 
@@ -22,6 +25,7 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PREPARED_DIR = REPO_ROOT / "i-x20/uma_cuh_baseline/data/prepared_full"
 LEGACY_PREPARED_DIR = REPO_ROOT / "i-x20/uma_cuh_baseline/data/prepared"
+SELECTOR_SPLIT_PATH = REPO_ROOT / "configs/selector_split.json"  # locked, split_seed 11785
 
 
 def composition_key(atoms) -> tuple[int, int]:
@@ -265,6 +269,56 @@ class SelectorSplit:
         if missing:
             raise KeyError(f"{len(missing)} {which} frames are not in the given frames")
         return [by_id[i] for i in ids]
+
+
+# name -> (source split file, role). Sizes are for the full split and the locked selector split.
+DATASETS = {
+    "train":          ("train", "all 2250 train frames: final adapter training for EVERY method; "
+                                "contains the three probe blocks"),
+    "probe_pool":     ("train", "50 train frames: probes train here; the reported Eq. 5 fit"),
+    "probe_extra_a":  ("train", "50 train frames: probe predictions only; 100-frame sensitivity fit"),
+    "probe_extra_b":  ("train", "50 train frames: probe predictions only; 150-frame sensitivity fit"),
+    "selector_dev":   ("val",   "466 val frames: J(S) for FA-JOINT / FA-Independent; never trained "
+                                "on, never used to choose checkpoints"),
+    "checkpoint_val": ("val",   "466 val frames: choose final-training checkpoints, every method"),
+    "test":           ("test",  "all 1035 test frames: final evaluation only, needs unlock_test=True"),
+}
+
+
+def load_datasets(names=None, split: SelectorSplit | None = None, data: CuHData | None = None,
+                  unlock_test: bool = False) -> dict[str, list]:
+    """Load datasets by name (see DATASETS); each source file is read at most once.
+
+    names=None loads every dataset except test: test must be named explicitly and
+    unlocked (final evaluation only). split defaults to the locked
+    configs/selector_split.json, data to the full prepared split.
+    """
+    names = [n for n in DATASETS if n != "test"] if names is None else list(names)
+    unknown = [n for n in names if n not in DATASETS]
+    if unknown:
+        raise ValueError(f"Unknown datasets {unknown}; choose from {list(DATASETS)}")
+    data = data if data is not None else CuHData()
+    if split is None and any(n not in ("train", "test") for n in names):
+        split = SelectorSplit.load(SELECTOR_SPLIT_PATH, data)
+    if split is not None:
+        split.validate(data)
+    sources, out = {}, {}
+    for name in names:
+        source = DATASETS[name][0]
+        if source not in sources:
+            sources[source] = data.load(source, unlock_test=unlock_test)
+        if name in ("train", "test"):
+            out[name] = list(sources[source])
+        else:
+            assert split is not None
+            out[name] = split.subset(sources[source], name)
+    return out
+
+
+def load_dataset(name: str, split: SelectorSplit | None = None, data: CuHData | None = None,
+                 unlock_test: bool = False) -> list:
+    """One dataset by name, e.g. load_dataset("probe_pool"); see load_datasets."""
+    return load_datasets([name], split, data, unlock_test)[name]
 
 
 def main(argv=None) -> None:

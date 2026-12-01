@@ -152,3 +152,29 @@ def test_locked_split_matches_the_config(full):
     sizes = [len(getattr(split, n)) for n in SelectorSplit.SUBSETS]
     n_probe = cfg["n_probe_pool"]
     assert sizes == [cfg["n_selector_dev"], cfg["n_checkpoint_val"], n_probe, n_probe, n_probe]
+
+
+# --- the seven datasets -------------------------------------------------------------------
+
+def test_seven_datasets(full):
+    pytest.importorskip("ase")
+    from src.data import DATASETS, SELECTOR_SPLIT_PATH, load_dataset, load_datasets
+
+    split = SelectorSplit.load(SELECTOR_SPLIT_PATH, full)
+    sets = load_datasets(data=full)  # default: everything except test
+    assert list(sets) == [n for n in DATASETS if n != "test"]
+    ids = {n: [int(a.info["source_index"]) for a in frames] for n, frames in sets.items()}
+    assert {n: len(v) for n, v in ids.items()} == {
+        "train": 2250, "probe_pool": 50, "probe_extra_a": 50, "probe_extra_b": 50,
+        "selector_dev": 466, "checkpoint_val": 466}
+    assert set(ids["train"]) == all_ids(full, "train")
+    for name in SelectorSplit.PROBE_BLOCKS:  # stored order, and inside final training
+        assert ids[name] == list(getattr(split, name)) and set(ids[name]) <= set(ids["train"])
+    assert ids["selector_dev"] == list(split.selector_dev)
+    assert ids["checkpoint_val"] == list(split.checkpoint_val)
+    assert not set(ids["selector_dev"]) & set(ids["checkpoint_val"])
+    assert [int(a.info["source_index"]) for a in load_dataset("probe_pool", data=full)] == ids["probe_pool"]
+    with pytest.raises(PermissionError):
+        load_dataset("test", data=full)
+    with pytest.raises(ValueError, match="Unknown"):
+        load_dataset("val", data=full)
