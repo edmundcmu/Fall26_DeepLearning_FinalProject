@@ -1,0 +1,38 @@
+WARNING:root:If 'dataset_list' is provided in the config, the code assumes that each dataset maps to itself. Please use 'dataset_mapping' as 'dataset_list' is deprecated and will be removed in the future.
+U0 100/466
+U0 200/466
+U0 300/466
+U0 400/466
+Full_LoRA 100/466
+Full_LoRA 200/466
+Full_LoRA 300/466
+Full_LoRA 400/466
+{
+  "split": "checkpoint_val",
+  "n_frames": 466,
+  "best_checkpoint": {
+    "step": 24750,
+    "val_loss": 0.024036415896510194,
+    "seed": 41
+  },
+  "fixed_calibration": "U0 offsets and scales fitted on 2250 training frames",
+  "test_used": false,
+  "models": {
+    "U0": {
+      "raw_energy_MAE_eV_per_configuration": 1.3993896553944318,
+      "aligned_energy_MAE_eV_per_configuration": 0.5266100157526846,
+      "H_force_component_MAE_eV_per_A": 0.0371870817901856,
+      "Cu_force_component_MAE_eV_per_A": 0.01953753908449027,
+      "normalized_objective": 0.8801096051399576
+    },
+    "Full_LoRA": {
+      "raw_energy_MAE_eV_per_configuration": 1.5200001984360954,
+      "aligned_energy_MAE_eV_per_configuration": 0.09528996192693039,
+      "H_force_component_MAE_eV_per_A": 0.008337716930212954,
+      "Cu_force_component_MAE_eV_per_A": 0.004051841341777217,
+      "normalized_objective": 0.024036299799603582
+    }
+  }
+}
+EVALUATION_COMPLETE
+EVALUATION_12_EXIT_CODE=0

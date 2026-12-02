@@ -1,0 +1,17 @@
+{
+  "offsets": {
+    "54,0": -0.12993792256461048,
+    "54,2": -2.4441747235946902
+  },
+  "provenance": {
+    "n_frames": 2250,
+    "source_ids_sha256": "a245e86755769c2b866682e22c69f8cc9930a108df425f3d966f996cbc6dc8e1",
+    "split": "train",
+    "statistic": "rms",
+    "train_sha256": "2a6c8722e79a8ee59b19fec14aab271a1320a8e6c2ef339e585671cd0e2d8eec",
+    "u0_checkpoint_sha256": "c30034edbf2e127f703f814cacb632661767da99b3e71c5b2ee5290510a52d68"
+  },
+  "sigma_cu": 0.04418023571821725,
+  "sigma_e": 0.2909082300941437,
+  "sigma_h": 0.1164600827150487
+}
