@@ -65,6 +65,22 @@ def main():
         for ax,e in zip(axes[1:],[1,29]):ax.hist((pred['forces'][species==e]-labels_f[species==e]).ravel(),bins=100,density=True,histtype='step',label=name,**style)
     for ax,title in zip(axes,['Aligned energy residual','H force residual','Cu force residual']):ax.set(title=title,ylabel='Density');ax.grid(alpha=.2)
     axes[0].legend(fontsize=7);save(fig,'03_residual_distributions.png')
+    fig,axes=plt.subplots(2,4,figsize=(16,8),sharex=True,sharey=True,layout='constrained')
+    for ax,name in zip(axes.flat,['U0','Full_LoRA']+[r['name'] for r in manifest['runs']]):
+        y=preds[name]['energy']-energy_offsets; ax.scatter(labels_e,y,s=6,alpha=.4)
+        lo=min(labels_e.min(),y.min());hi=max(labels_e.max(),y.max());ax.plot([lo,hi],[lo,hi],'k--',lw=.8)
+        ax.set(title=name,xlabel='DFT energy (eV)',ylabel='Aligned prediction (eV)');ax.grid(alpha=.15)
+    axes.flat[-1].axis('off');fig.suptitle('Energy parity on checkpoint validation');save(fig,'04_energy_parity.png')
+    with (args.out/'per_configuration.csv').open('w',newline='') as f:
+        headers=['source_index','n_H','DFT_energy_eV']
+        for name in preds:headers += [f'{name}_energy_residual_eV',f'{name}_Cu_force_MAE',f'{name}_H_force_MAE']
+        writer=csv.writer(f);writer.writerow(headers)
+        for i,frame in enumerate(frames):
+            sl=slice(offsets[i],offsets[i+1]);num=frame.numbers;row=[int(ids[i]),int((num==1).sum()),labels_e[i]]
+            for pred in preds.values():
+                diff=pred['forces'][sl]-labels_f[sl]
+                row += [float(pred['energy'][i]-energy_offsets[i]-labels_e[i]),float(np.abs(diff[num==29]).mean()),float(np.abs(diff[num==1]).mean()) if (num==1).any() else '']
+            writer.writerow(row)
     rows=[]
     for entry in manifest['runs']:
         n=entry['name'];rows.append({'run':n,'candidate_index':entry['candidate_index'],'groups':','.join(entry['groups']),'trainable_parameters':entry['trainable_parameters'],'best_step':best[n]['step'],**{k:scores[n][k] for k in keys}})
