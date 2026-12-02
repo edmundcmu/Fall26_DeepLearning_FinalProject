@@ -22,4 +22,4 @@ python code/scripts/analyze_full_lora.py \
 
 ## Complete bundle and model weights
 
-The branch contains analysis, plots, scripts, validation predictions, and logs. The complete archive, including adapter weights and optimizer state, is available in the local project folder. It has not been uploaded to GitHub. Bundle SHA-256: `1bc5c58d8a109faf8330562115606fa23d4cec4caa5c5ea80ff4c402e4d1ce03`.
+The branch contains analysis, plots, scripts, validation predictions, and logs. The complete archive, including adapter weights and optimizer state, is available in the local project folder and as a [GitHub release asset](https://github.com/edmundcmu/Fall26_DeepLearning_FinalProject/releases/tag/full-lora-2250-12epochs). Bundle SHA-256: `1bc5c58d8a109faf8330562115606fa23d4cec4caa5c5ea80ff4c402e4d1ce03`.
