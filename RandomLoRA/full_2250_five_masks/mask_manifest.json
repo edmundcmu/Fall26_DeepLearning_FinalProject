@@ -1,0 +1,69 @@
+{
+  "mask_sampling_seed": 20261202,
+  "algorithm": "Python random.Random(seed).sample of indices without replacement from enumerated inclusion-maximal feasible subsets",
+  "ordering": "fixed group order, then subset size, then itertools.combinations order",
+  "group_costs": {
+    "R_early": 39680,
+    "R_late": 39680,
+    "S_early": 99840,
+    "S_late": 99840,
+    "A_early": 32000,
+    "A_late": 32000
+  },
+  "budget": 171520,
+  "candidate_count": 11,
+  "training_seed": 41,
+  "split_seed": 11785,
+  "runs": [
+    {
+      "name": "random_01",
+      "candidate_index": 2,
+      "groups": [
+        "R_early",
+        "S_late",
+        "A_early"
+      ],
+      "trainable_parameters": 171520
+    },
+    {
+      "name": "random_02",
+      "candidate_index": 9,
+      "groups": [
+        "S_late",
+        "A_early",
+        "A_late"
+      ],
+      "trainable_parameters": 163840
+    },
+    {
+      "name": "random_03",
+      "candidate_index": 4,
+      "groups": [
+        "R_late",
+        "S_early",
+        "A_early"
+      ],
+      "trainable_parameters": 171520
+    },
+    {
+      "name": "random_04",
+      "candidate_index": 0,
+      "groups": [
+        "R_early",
+        "S_early",
+        "A_early"
+      ],
+      "trainable_parameters": 171520
+    },
+    {
+      "name": "random_05",
+      "candidate_index": 5,
+      "groups": [
+        "R_late",
+        "S_early",
+        "A_late"
+      ],
+      "trainable_parameters": 171520
+    }
+  ]
+}
