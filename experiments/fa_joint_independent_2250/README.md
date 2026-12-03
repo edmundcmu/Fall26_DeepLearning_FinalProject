@@ -1,6 +1,6 @@
 # FA-JOINT and FA-Independent: 2,250 training frames
 
-**Status:** FA-JOINT completed 12 epochs and checkpoint validation; FA-Independent training is still in progress. The plots and comparison table in `analysis/` are the FA-JOINT interim results and do not yet include FA-Independent.
+**Status:** Both methods completed 12 epochs and checkpoint validation. Final comparison plots and CSV are in `analysis/`; files suffixed `_partial` are the earlier FA-JOINT-only interim analysis.
 
 The six groups were probed with seeds 41 and 42. The reported selection uses seed 41 and the 50-frame probe pool; its selector-development set has 466 validation frames. FA-JOINT and FA-Independent both selected R_early, R_late, A_early, A_late, for 143,360 trainable parameters under the 171,520 budget. All four fitted response coefficients reached the upper bound 1. Since the masks and final training seed are identical, these runs cannot demonstrate a difference in method performance for this dataset. All 12 nonzero responses and parameter counts passed the recorded integrity checks.
 
@@ -8,4 +8,4 @@ FA-JOINT used the original pretrained U0 checkpoint, 2,250 training frames, seed
 
 These are checkpoint-validation results, not independent test results; validation was also used to select the checkpoint. The 1,035-frame test set was not used for these runs, although frozen U0 had previously been evaluated on this test family. The selector's fitted response score is a proxy and must not be equated with trained model performance. The seed-41/42 probes do not measure final training-seed variability.
 
-`fa_joint/` contains logs, provenance and validation predictions; `selection/` contains the selection and bootstrap records; `probes/` contains the probe manifest and integrity results. The FA-JOINT full checkpoint and probe archive is published as the `fa-joint-2250-completed` release asset. The pretrained UMA checkpoint is not included. The full analysis and FA-Independent files will be added when that run completes.
+`fa_joint/` contains logs, provenance and validation predictions; `selection/` contains the selection and bootstrap records; `probes/` contains the probe manifest and integrity results. The FA-JOINT full checkpoint and probe archive is published as the `fa-joint-2250-completed` release asset. The pretrained UMA checkpoint is not included. FA-Independent logs and validation predictions are in `fa_independent/`. See `ANALYSIS_zh_TW.md` for final results and the complete reproducibility bundle at the `fa-joint-independent-2250-complete` GitHub Release.

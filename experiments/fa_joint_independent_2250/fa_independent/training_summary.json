@@ -1,0 +1,8 @@
+{
+  "best_step": 27000,
+  "best_val_loss": 0.022789851469122824,
+  "best_adapters": "runs/FA-Independent/best_adapters.pt",
+  "trainable_params": 143360,
+  "wall_seconds_this_invocation": 6571.5157274660005,
+  "peak_gpu_bytes": 13740733440
+}
