@@ -12,8 +12,8 @@
 
 data:
   # Full cell-family split, every unique frame (2250/932/1035). The IDL §3.2 subsample
-  # (500/100/200) is i-x20/uma_cuh_baseline/data/prepared and is a strict subset of it.
-  prepared_dir: i-x20/uma_cuh_baseline/data/prepared_full
+  # (500/100/200) is experiments/uma_cuh_baseline/data/prepared and is a strict subset of it.
+  prepared_dir: experiments/uma_cuh_baseline/data/prepared_full
   split_seed: 11785             # selector-dev / checkpoint-val / probe-block sampling (locked)
   selector_split: configs/selector_split.json   # written once by `python -m src.data`; never overwritten
   n_selector_dev: 466           # half of the 932 val frames (IDL §3.2 halves the val split)

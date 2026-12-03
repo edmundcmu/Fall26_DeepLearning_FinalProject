@@ -20,6 +20,8 @@ src/                      FA-JOINT pipeline (run from the repo root: python -m s
 configs/                  locked experiment settings (adapter_selection.yaml, baseline.yaml)
 tests/                    pytest suite (python -m pytest)
 experiments/              baseline runs: uma_cuh_baseline (U0), starter_baseline
+  uma_cuh_baseline/       the one copy of the Cu/H data (data/prepared_full, data/prepared,
+                          data/raw), the U0 results and the metric every evaluation uses
 docs/                     AWS setup guide, future work
 aws/                      deployment scripts for the shared EC2 instance
 ```
@@ -28,4 +30,12 @@ List the sites each adapter group captures in a UMA checkpoint:
 
 ```bash
 python -m src.LoRA --checkpoint <uma-m-1p1.pt>
+```
+
+Evaluate U0 or trained adapters with the U0 baseline's metric (test needs `--unlock-test --selection-record`):
+
+```bash
+python -m src.evaluate --checkpoint <uma-m-1p1.pt> --label U0 --dataset checkpoint_val --output runs/eval/U0
+python -m src.evaluate --checkpoint <uma-m-1p1.pt> --label FA-JOINT_s41 \
+    --adapters <run>/best_adapters.pt --dataset checkpoint_val --output runs/eval/FA-JOINT_s41
 ```

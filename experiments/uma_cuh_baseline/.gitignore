@@ -1,8 +1,11 @@
 __pycache__/
 *.pyc
+.pytest_cache/
 .venv/
 *.pem
 .env
 .env.*
 checkpoints/
-data/raw/
+external/
+runs/
+*.aselmdb*
