@@ -1,0 +1,182 @@
+{
+  "budget": 171520,
+  "probe_seed": 41,
+  "fit_set": [
+    "probe_pool"
+  ],
+  "J_empty": 0.9235410038815921,
+  "ridge_lambda_effective": 6.729375081477436e-07,
+  "methods": {
+    "FA-JOINT": {
+      "groups": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ],
+      "params": 143360,
+      "J_selector_dev": 0.8220255960660859,
+      "rank_maximal": 1,
+      "bound_hits": {
+        "at_0": 0,
+        "at_1": 4,
+        "n": 4
+      }
+    },
+    "FA-Independent": {
+      "groups": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ],
+      "params": 143360,
+      "J_selector_dev": 0.8220255960660859,
+      "rank_maximal": 1,
+      "bound_hits": {
+        "at_0": 0,
+        "at_1": 4,
+        "n": 4
+      }
+    },
+    "Random_01": {
+      "groups": [
+        "R_early",
+        "S_late",
+        "A_early"
+      ],
+      "params": 171520,
+      "J_selector_dev": 0.8660373500345324,
+      "rank_maximal": 8,
+      "bound_hits": {
+        "at_0": 0,
+        "at_1": 3,
+        "n": 3
+      }
+    },
+    "Random_02": {
+      "groups": [
+        "S_late",
+        "A_early",
+        "A_late"
+      ],
+      "params": 163840,
+      "J_selector_dev": 0.8986791919899111,
+      "rank_maximal": 11,
+      "bound_hits": {
+        "at_0": 0,
+        "at_1": 3,
+        "n": 3
+      }
+    },
+    "Random_03": {
+      "groups": [
+        "R_late",
+        "S_early",
+        "A_early"
+      ],
+      "params": 171520,
+      "J_selector_dev": 0.8408770846835438,
+      "rank_maximal": 2,
+      "bound_hits": {
+        "at_0": 0,
+        "at_1": 3,
+        "n": 3
+      }
+    },
+    "Random_04": {
+      "groups": [
+        "R_early",
+        "S_early",
+        "A_early"
+      ],
+      "params": 171520,
+      "J_selector_dev": 0.8622030372930609,
+      "rank_maximal": 6,
+      "bound_hits": {
+        "at_0": 0,
+        "at_1": 3,
+        "n": 3
+      }
+    },
+    "Random_05": {
+      "groups": [
+        "R_late",
+        "S_early",
+        "A_late"
+      ],
+      "params": 171520,
+      "J_selector_dev": 0.8438962572793748,
+      "rank_maximal": 3,
+      "bound_hits": {
+        "at_0": 0,
+        "at_1": 3,
+        "n": 3
+      }
+    }
+  },
+  "singleton_bound_hits": {
+    "at_0": 0,
+    "at_1": 6,
+    "n": 6
+  },
+  "best_maximal": {
+    "groups": [
+      "R_early",
+      "R_late",
+      "A_early",
+      "A_late"
+    ],
+    "params": 143360,
+    "J": 0.8220255960660859,
+    "maximal": true
+  },
+  "sensitivity": {
+    "fit_100_frames": {
+      "FA-JOINT": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ],
+      "FA-Independent": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ]
+    },
+    "fit_150_frames": {
+      "FA-JOINT": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ],
+      "FA-Independent": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ]
+    },
+    "probe_seed_42": {
+      "FA-JOINT": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ],
+      "FA-Independent": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ]
+    }
+  },
+  "bootstrap_fraction_of_reported": {
+    "FA-JOINT": 1.0,
+    "FA-Independent": 1.0
+  }
+}

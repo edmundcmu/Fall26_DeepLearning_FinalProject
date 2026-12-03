@@ -1,0 +1,162 @@
+{
+  "method": "FA-JOINT",
+  "group_ids": [
+    "R_early",
+    "R_late",
+    "A_early",
+    "A_late"
+  ],
+  "mask": [
+    1,
+    1,
+    0,
+    0,
+    1,
+    1
+  ],
+  "total_params": 143360,
+  "budget": 171520,
+  "coefficients": {
+    "R_early": 1.0,
+    "R_late": 1.0,
+    "A_early": 1.0,
+    "A_late": 1.0
+  },
+  "J_selector_dev": 0.8376373464305624,
+  "J_empty": 0.9235410038815921,
+  "fit_set": [
+    "probe_pool"
+  ],
+  "probe_seed": 42,
+  "log": [
+    {
+      "iteration": 1,
+      "J_before": 0.9235410038815921,
+      "candidates": [
+        {
+          "group": "R_early",
+          "J": 0.8887752738668634,
+          "gain": 8.761524701292519e-07
+        },
+        {
+          "group": "R_late",
+          "J": 0.8720717954605637,
+          "gain": 1.2971070670622082e-06
+        },
+        {
+          "group": "S_early",
+          "J": 0.9065360671042736,
+          "gain": 1.7032188278564217e-07
+        },
+        {
+          "group": "S_late",
+          "J": 0.9011538153272055,
+          "gain": 2.2423065459121188e-07
+        },
+        {
+          "group": "A_early",
+          "J": 0.9197728845561509,
+          "gain": 1.1775372892003713e-07
+        },
+        {
+          "group": "A_late",
+          "J": 0.9219823061184907,
+          "gain": 4.870930509691743e-08
+        }
+      ],
+      "chosen": "R_late",
+      "coefficients": {
+        "R_late": 1.0
+      },
+      "J_after": 0.8720717954605637
+    },
+    {
+      "iteration": 2,
+      "J_before": 0.8720717954605637,
+      "candidates": [
+        {
+          "group": "R_early",
+          "J": 0.8407146267313769,
+          "gain": 7.902512280541032e-07
+        },
+        {
+          "group": "S_early",
+          "J": 0.8564386639694025,
+          "gain": 1.5658184586499588e-07
+        },
+        {
+          "group": "S_late",
+          "J": 0.851467348781175,
+          "gain": 2.063746662599024e-07
+        },
+        {
+          "group": "A_early",
+          "J": 0.8690221564613876,
+          "gain": 9.530121872425302e-08
+        },
+        {
+          "group": "A_late",
+          "J": 0.8710926619557776,
+          "gain": 3.05979220245646e-08
+        }
+      ],
+      "chosen": "R_early",
+      "coefficients": {
+        "R_early": 1.0,
+        "R_late": 1.0
+      },
+      "J_after": 0.8407146267313769
+    },
+    {
+      "iteration": 3,
+      "J_before": 0.8407146267313769,
+      "candidates": [
+        {
+          "group": "A_early",
+          "J": 0.8381614486471138,
+          "gain": 7.978681513321969e-08
+        },
+        {
+          "group": "A_late",
+          "J": 0.8400895080945876,
+          "gain": 1.9534957399664627e-08
+        }
+      ],
+      "chosen": "A_early",
+      "coefficients": {
+        "R_early": 1.0,
+        "R_late": 1.0,
+        "A_early": 1.0
+      },
+      "J_after": 0.8381614486471138
+    },
+    {
+      "iteration": 4,
+      "J_before": 0.8381614486471138,
+      "candidates": [
+        {
+          "group": "A_late",
+          "J": 0.8376373464305624,
+          "gain": 1.6378194267231694e-08
+        }
+      ],
+      "chosen": "A_late",
+      "coefficients": {
+        "R_early": 1.0,
+        "R_late": 1.0,
+        "A_early": 1.0,
+        "A_late": 1.0
+      },
+      "J_after": 0.8376373464305624
+    }
+  ],
+  "inputs_sha256": {
+    "u0.npz": "55fc3254fe1e11aa7dafc200fe0eb4af8279fcc17c470192660ff1ad412c66ab",
+    "R_early_seed42/response.npz": "5e2588817c056b3412634577c0b42ef862dfeb13e35777a0bdcb49edc5fecc3b",
+    "R_late_seed42/response.npz": "b92e5b8a09f5795ea1c9cb288e4191eef65673baf34dd971e6c6468a437a5c47",
+    "S_early_seed42/response.npz": "0122d366a3457738d224402d941926ea1f646d3fa78150999350245c168ecd8a",
+    "S_late_seed42/response.npz": "635d728b1b5fd022520e4f2b55cf43242222009ebb946bc2ce6945f815c2713f",
+    "A_early_seed42/response.npz": "a51de33a2c1f9677240779a81538310f235376b24a765a12635e5d29aee63ac5",
+    "A_late_seed42/response.npz": "a60d30fc9b2ab408d1a5e9c0a9b2cc8a55ec8be675e88a28dc7d4f140d28b472"
+  }
+}
