@@ -18,7 +18,8 @@ src/                      the pipeline, the only project code (run from the repo
   LoRA/                   LoRA adapters: config, sites, layers, model, uma, interface
   utils/                  seeding, device and numeric settings
   analysis/               figures and summaries of finished runs (python -m src.analysis)
-configs/                  locked experiment settings (adapter_selection.yaml, ...) and final_runs.txt
+configs/                  locked protocol (adapter_selection.yaml), U0 train calibration, selector
+                          split of the val frames, runs-file template (final_runs.txt)
 scripts/run_suite.sh      standard runner: trains and evaluates every run of a runs file
 tests/                    pytest suite (python -m pytest)
 experiments/              results, analyses and run records only (no training code)
@@ -28,7 +29,7 @@ experiments/              results, analyses and run records only (no training co
   full_lora/              Full LoRA, 2,250 frames, 27,000 updates (+ report/)
   random_lora/            five Random LoRA masks, 2,250 frames (mask_manifest.json)
   random_lora_preliminary/  three Random LoRA masks on the earlier 500 / 100 split
-  starter_baseline/       first zero-shot baseline script
+  starter_baseline/       first zero-shot baseline script (baseline.yaml lists its default settings)
 docs/                     TRAINING.md (standard training procedure), AWS setup, future work
 aws/                      deployment scripts for the shared EC2 instance
 ```
