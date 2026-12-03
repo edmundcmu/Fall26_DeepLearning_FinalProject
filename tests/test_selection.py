@@ -1,42 +1,224 @@
-"""Planned unit tests for the selector side. PSEUDOCODE: skipped until implemented."""
+"""Tests for src.selection (Eq. 5 fit, J(S), FA-JOINT, FA-Independent and the controls).
+
+Banks are built directly from small arrays; tests/test_probes.py covers loading one
+from a probe directory.
+"""
+import json
+from pathlib import Path
+
+import numpy as np
 import pytest
 
-pytest.skip("pseudocode only; selector code is not implemented yet", allow_module_level=True)
+pytest.importorskip("scipy")
+
+from src.objective import ROW_E, ROW_F_CU, ROW_F_H, SpeciesBalancedObjective, TargetStack  # noqa: E402
+from src.selection import (ExactEnumerator, GradientRankSelector, GreedyForwardSelector,  # noqa: E402
+                           IndependentSelector, JointResidualFitter, RandomMaskSampler,
+                           ResponseBank, SelectionResult, bootstrap, feasible,
+                           maximal_feasible_sets, run_fa_selectors)
+
+ROOT = Path(__file__).resolve().parents[1]
+GROUPS = ["R_early", "R_late", "S_early", "S_late", "A_early", "A_late"]  # config order
+COSTS = np.array([39680, 39680, 99840, 99840, 32000, 32000])             # Random LoRA suite
+BUDGET = 171520
+
+
+def bank_from(r, Q, cost, d=None, groups=None):
+    """Same rows for the fit set and selector_dev, D = I unless d is given."""
+    r, Q = np.asarray(r, float), np.asarray(Q, float)
+    d = np.ones(len(r)) if d is None else np.asarray(d, float)
+    groups = groups or [f"g{i + 1}" for i in range(Q.shape[1])]
+    return ResponseBank(groups, np.asarray(cost), r, r.copy(), Q, Q.copy(), d, d.copy())
+
+
+def toy_bank():
+    # rows: (H force, Cu force); r = (1.0, 0.5); q1 = (0.9, 0), q2 = (0.7, 0), q3 = (0, 0.4)
+    return bank_from([1.0, 0.5], [[0.9, 0.7, 0.0], [0.0, 0.0, 0.4]], [1, 1, 1])
 
 
 def test_toy_example_joint_picks_complementary_groups():
-    # D = I, lambda ~ 0, probe pool = selector-dev, equal costs, budget = 2 groups
-    # r = (H: 1.0, Cu: 0.5); q1 = (0.9, 0); q2 = (0.7, 0); q3 = (0, 0.4)
-    # expected J: {1} 0.26, {2} 0.34, {3} 1.01, {1,2} 0.25, {1,3} 0.02, {2,3} 0.10
-    # FA-JOINT -> {1, 3};  FA-Independent -> {1, 2};  ExactEnumerator best -> {1, 3}
-    ...
+    bank = toy_bank()
+    fitter = JointResidualFitter(bank, 0.0, mode="absolute")
+    expected = {(): 1.25, (0,): 0.26, (1,): 0.34, (2,): 1.01, (0, 1): 0.25, (0, 2): 0.02, (1, 2): 0.10}
+    for S, J in expected.items():
+        assert fitter.score(S) == pytest.approx(J, abs=1e-12), S
+    joint = GreedyForwardSelector(fitter).select(bank, budget=2)
+    independent = IndependentSelector(fitter).select(bank, budget=2)
+    assert joint.group_ids == ["g1", "g3"]          # refits: g3 fixes what g1 cannot
+    assert independent.group_ids == ["g1", "g2"]    # singletons: g2 repeats g1's direction
+    table = ExactEnumerator().run(fitter, bank, 2, {"FA-JOINT": joint, "FA-Independent": independent})
+    assert table["best"]["groups"] == ["g1", "g3"]
+    assert table["methods"]["FA-JOINT"]["regret"] == pytest.approx(0.0)
+    assert table["methods"]["FA-Independent"]["regret"] == pytest.approx(0.23)
 
 
 def test_coefficients_respect_bounds():
-    # r much larger than q -> a* is clipped at 1; r opposite to q -> a* is 0
-    ...
+    big = JointResidualFitter(bank_from([10.0, 0.0], [[1.0], [0.0]], [1]), 0.0, "absolute")
+    assert big.fit({0}) == pytest.approx([1.0])     # unbounded optimum would be 10
+    opposite = JointResidualFitter(bank_from([-1.0, 0.0], [[1.0], [0.0]], [1]), 0.0, "absolute")
+    assert opposite.fit({0}) == pytest.approx([0.0])
+    assert opposite.score({0}) == pytest.approx(opposite.score(()))
+    inside = JointResidualFitter(bank_from([0.3, 0.0], [[1.0], [0.0]], [1]), 0.0, "absolute")
+    assert inside.fit({0}) == pytest.approx([0.3])
 
 
 def test_collinear_columns_are_stable():
-    # q1 == q2 with lambda > 0 -> a1 == a2 and the fit does not blow up
-    ...
+    bank = bank_from([0.8, 0.2, 0.1], [[0.5, 0.5], [0.1, 0.1], [0.0, 0.0]], [1, 1])
+    fitter = JointResidualFitter(bank, 1e-3)
+    a = fitter.fit({0, 1})
+    assert np.all(np.isfinite(a)) and a[0] == pytest.approx(a[1], abs=1e-9)
+    # Without ridge the Gram matrix is singular; the pair acts as one column t * q with
+    # t = a1 + a2 in [0, 2], so it reaches the unbounded optimum t = 0.42 / 0.26 that a
+    # single copy (a <= 1) cannot.
+    no_ridge = JointResidualFitter(bank, 0.0, "absolute")
+    assert no_ridge.score({0}) == pytest.approx(0.11, abs=1e-12)
+    assert no_ridge.score({0, 1}) == pytest.approx(0.69 - 0.42 ** 2 / 0.26, abs=1e-12)
+    assert sum(no_ridge.fit({0, 1})) == pytest.approx(0.42 / 0.26)
 
 
-def test_budget_is_never_exceeded():
-    # random costs and budgets -> every selector's total_params <= budget
-    ...
+def test_relative_ridge_is_scaled_by_the_responses():
+    bank = toy_bank()
+    fitter = JointResidualFitter(bank, 1e-3)
+    assert fitter.lam == pytest.approx(1e-3 * np.mean([0.81, 0.49, 0.16]))
+    scaled = JointResidualFitter(bank_from([10.0, 5.0], 10 * bank.Q_probe, [1, 1, 1]), 1e-3)
+    assert scaled.fit({0, 2}) == pytest.approx(fitter.fit({0, 2}))  # unit-free
 
 
-# test_row_weights_reproduce_eq2, test_numpy_and_torch_objective_agree and
-# test_calibration_refuses_non_training_frames are implemented in tests/test_objective.py.
-# The SelectorSplit tests are implemented in tests/test_data.py.
+def test_d_weights_change_the_fit():
+    bank = toy_bank()
+    heavy_cu = bank_from(bank.r_probe, bank.Q_probe, bank.cost, d=[1.0, 10.0])
+    J = JointResidualFitter(heavy_cu, 0.0, "absolute")
+    assert J.score(()) == pytest.approx(1.0 + 25.0)
+    assert IndependentSelector(J).select(heavy_cu, 1).group_ids == ["g3"]
 
 
-def test_random_masks_are_predeclared_and_reproducible():
-    # same seed -> identical masks; second predeclare call on the same path raises
-    ...
+def test_budget_is_never_exceeded_and_masks_are_maximal():
+    rng = np.random.default_rng(0)
+    for trial in range(30):
+        K = int(rng.integers(3, 7))
+        cost = rng.integers(1, 10, size=K)
+        budget = int(rng.integers(cost.min(), cost.sum() + 1))
+        bank = bank_from(rng.normal(size=20), rng.normal(size=(20, K)), cost)
+        fitter = JointResidualFitter(bank, 1e-3)
+        maximal = set(maximal_feasible_sets(cost, budget))
+        scores = {g: float(s) for g, s in zip(bank.group_ids, rng.normal(size=K))}
+        for selector in (GreedyForwardSelector(fitter), IndependentSelector(fitter),
+                         GradientRankSelector(scores, fitter)):
+            res = selector.select(bank, budget)
+            S = tuple(i for i, m in enumerate(res.mask) if m)
+            assert res.total_params == cost[list(S)].sum() <= budget, (trial, selector.name)
+            assert S in maximal, (trial, selector.name)  # fill_budget + skip -> nothing else fits
+        stop = GreedyForwardSelector(fitter, "positive_gain").select(bank, budget)
+        assert stop.total_params <= budget
 
 
-def test_probe_response_matches_known_direction_on_fake_model():
-    # FakeAdaptedUMA with known J_g: probe response q_g lies in span(J_g)
-    ...
+def test_independent_skips_a_group_that_no_longer_fits():
+    class Scores:  # stand-in fitter: J({g}) chosen so the ranking is S_late > S_early > R_early > A_late
+        J_empty = 10.0
+        single = {"S_late": 1.0, "S_early": 2.0, "R_early": 7.0, "A_late": 8.0,
+                  "R_late": 9.5, "A_early": 9.9}
+
+        def score(self, S):
+            S = list(S)
+            return self.J_empty if not S else (self.single[GROUPS[S[0]]] if len(S) == 1 else 0.0)
+
+        def fit(self, S):
+            return np.ones(len(list(S)))
+
+        def coefficients(self, S):
+            return {GROUPS[g]: 1.0 for g in S}
+
+    bank = bank_from(np.zeros(2), np.zeros((2, 6)), COSTS, groups=GROUPS)
+    res = IndependentSelector(Scores()).select(bank, BUDGET)
+    assert res.group_ids == ["R_early", "S_late", "A_late"] and res.total_params == BUDGET
+    decisions = {row["group"]: row["decision"] for row in res.log}
+    assert decisions["S_early"] == "skipped: over budget"
+    stop = IndependentSelector(Scores(), infeasible_policy="stop").select(bank, BUDGET)
+    assert stop.group_ids == ["S_late"]
+
+
+def test_random_masks_reproduce_the_predeclared_suite(tmp_path):
+    assert len(maximal_feasible_sets(COSTS, BUDGET)) == 11
+    manifest = RandomMaskSampler.predeclare(GROUPS, COSTS, BUDGET, 20261202, 5, tmp_path / "m.json")
+    assert [run["candidate_index"] for run in manifest["runs"]] == [2, 9, 4, 0, 5]
+    assert [run["groups"] for run in manifest["runs"]] == [
+        ["R_early", "S_late", "A_early"], ["S_late", "A_early", "A_late"],
+        ["R_late", "S_early", "A_early"], ["R_early", "S_early", "A_early"],
+        ["R_late", "S_early", "A_late"]]
+    with pytest.raises(FileExistsError):
+        RandomMaskSampler.predeclare(GROUPS, COSTS, BUDGET, 20261202, 5, tmp_path / "m.json")
+    RandomMaskSampler.verify(manifest, GROUPS, COSTS, BUDGET)
+    tampered = json.loads(json.dumps(manifest))
+    tampered["runs"][0]["groups"] = ["R_late", "S_late", "A_early"]
+    with pytest.raises(ValueError, match="runs"):
+        RandomMaskSampler.verify(tampered, GROUPS, COSTS, BUDGET)
+    bank = bank_from(np.zeros(2), np.zeros((2, 6)), COSTS, groups=GROUPS)
+    assert RandomMaskSampler(manifest, 1).select(bank, BUDGET).group_ids == ["S_late", "A_early", "A_late"]
+
+
+def test_project_budget_admits_one_s_group():
+    for S in maximal_feasible_sets(COSTS, BUDGET):
+        assert sum(GROUPS[g].startswith("S") for g in S) <= 1
+        assert not any(feasible(set(S), g, COSTS, BUDGET) for g in range(6))
+
+
+def stacked_bank(rng, n_frames=8, K=3):
+    """A bank with a real row layout (energy + H / Cu force rows), for resampling."""
+    values, frame, row_type, atom = [], [], [], []
+    for f in range(n_frames):
+        n_h = 2 if f % 2 == 0 else 0
+        types = [ROW_E] + [ROW_F_CU] * 6 + [ROW_F_H] * (3 * n_h)
+        values += list(rng.normal(size=len(types)))
+        frame += [f] * len(types)
+        row_type += types
+        atom += [-1] + list(np.repeat(np.arange(2 + n_h), 3))
+    stack = TargetStack(np.array(values), np.array(frame), np.array(row_type), np.array(atom),
+                        np.arange(100, 100 + n_frames))
+    objective = SpeciesBalancedObjective(_calibration())
+    Q = rng.normal(size=(len(values), K))
+    d = objective.row_weights(stack)
+    bank = ResponseBank([f"g{i}" for i in range(K)], np.array([1] * K), stack.values, stack.values.copy(),
+                        Q, Q.copy(), d, d.copy(), probe_stack=stack)
+    return bank, objective
+
+
+def _calibration():
+    from src.objective import EnergyCalibration
+    return EnergyCalibration({(2, 0): 0.0, (2, 2): 0.0}, 1.0, 1.0, 1.0, {})
+
+
+def test_bootstrap_resamples_whole_frames_and_is_reproducible():
+    bank, objective = stacked_bank(np.random.default_rng(1))
+    boot = bank.resample(np.random.default_rng(5), objective)
+    assert len(boot.probe_stack.source_index) == len(bank.probe_stack.source_index)
+    for f in range(len(boot.probe_stack.source_index)):  # every drawn frame keeps all its rows
+        rows = boot.probe_stack.frame == f
+        src = np.flatnonzero(bank.probe_stack.source_index == boot.probe_stack.source_index[f])[0]
+        assert np.array_equal(boot.probe_stack.row_type[rows], bank.probe_stack.row_type[bank.probe_stack.frame == src])
+    assert np.array_equal(boot.r_dev, bank.r_dev)  # selector_dev never resampled
+    cfg = {"ridge_lambda": 1e-3, "ridge_lambda_mode": "relative", "stop_policy": "fill_budget",
+           "infeasible_policy": "skip"}
+    a = bootstrap(bank, objective, cfg, 2, 20, seed=3)
+    b = bootstrap(bank, objective, cfg, 2, 20, seed=3)
+    assert a == b and sum(s["count"] for s in a["selections"]["FA-JOINT"]) == 20
+
+
+def test_selection_result_round_trip_and_no_overwrite(tmp_path):
+    _, results = run_fa_selectors(toy_bank(), {"ridge_lambda": 0.0, "ridge_lambda_mode": "absolute",
+                                               "stop_policy": "fill_budget"}, 2)
+    path = tmp_path / "FA-Independent.json"
+    results["FA-Independent"].to_json(path)
+    assert SelectionResult.from_json(path) == results["FA-Independent"]
+    with pytest.raises(FileExistsError):
+        results["FA-Independent"].to_json(path)
+
+
+def test_config_selection_section_is_usable():
+    import yaml
+
+    cfg = yaml.safe_load((ROOT / "configs/adapter_selection.yaml").read_text())
+    sel = cfg["selection"]
+    assert list(cfg["adapters"]["groups"]) == GROUPS
+    assert sel["parameter_budget"] == BUDGET and sel["fit_sets"][0] == ["probe_pool"]
+    _, results = run_fa_selectors(toy_bank(), sel, 2)  # every key the selectors read exists
+    assert set(results) == {"FA-JOINT", "FA-Independent"}

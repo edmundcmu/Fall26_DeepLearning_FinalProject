@@ -146,3 +146,43 @@ def test_calibration_reproduces_the_full_lora_run():
     for name in ("sigma_e", "sigma_h", "sigma_cu"):
         assert getattr(fitted, name) == pytest.approx(getattr(saved, name), rel=1e-9)
     assert fitted.provenance == saved.provenance
+
+
+# --- TargetStack ---------------------------------------------------------------------------
+
+def test_target_stack_layout_matches_the_documented_rows():
+    cal = calibration()
+    batch, energy, forces = batch_and_predictions([2, 0, 2])
+    pred = TargetStack.from_predictions(batch, energy, forces, cal)
+    labels = TargetStack.from_labels(batch)
+    expected = residual_stack(batch, energy, forces, cal)  # prediction - label, by hand
+    diff = pred - labels
+    diff.assert_aligned(expected)
+    assert np.allclose(diff.values, expected.values, rtol=0, atol=1e-12)
+    assert len(labels.values) == 169 + 163 + 169  # 1 + 56*3, 1 + 54*3, 1 + 56*3
+    assert objective_value_matches(diff, expected)
+
+
+def objective_value_matches(a, b):
+    objective = SpeciesBalancedObjective(calibration())
+    return objective.numpy_value(a) == pytest.approx(objective.numpy_value(b), rel=1e-12)
+
+
+def test_target_stack_concat_round_trip_and_alignment_checks():
+    cal = calibration()
+    batch, energy, forces = batch_and_predictions([2, 0, 2, 0])
+    whole = TargetStack.from_predictions(batch, energy, forces, cal)
+    n0 = len(batch[0]) + len(batch[1])
+    parts = [TargetStack.from_predictions(batch[:2], energy[:2], forces[:n0], cal),
+             TargetStack.from_predictions(batch[2:], energy[2:], forces[n0:], cal)]
+    joined = TargetStack.concat(parts)
+    joined.assert_aligned(whole)
+    assert np.array_equal(joined.values, whole.values)
+    with pytest.raises(ValueError, match="more than one"):
+        TargetStack.concat([parts[0], parts[0]])
+    back = TargetStack.from_arrays(whole.to_arrays("x"), "x")
+    back.assert_aligned(whole)
+    with pytest.raises(ValueError, match="not aligned"):
+        parts[0] - parts[1]
+    with pytest.raises(ValueError, match="shape"):
+        TargetStack.from_predictions(batch, energy[:-1], forces, cal)

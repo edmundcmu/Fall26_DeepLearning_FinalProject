@@ -3,11 +3,11 @@
 Drafted by the selector lead because probes need it first; final training
 (IDL §4.2-4.3) reuses it, so coordinate changes with the evaluation lead.
 
-Status: AdapterTrainer is implemented (merged from RandomLoRA/training/src) but
-needs a model with a differentiable predict(frames, create_graph), which
-LoRAModel does not provide yet; the Full / Random LoRA runs used their own loop in
-RandomLoRA/training/scripts. apply_relative_update_cap (probes) is still PSEUDOCODE,
-so fit() refuses a relative_update_cap for now.
+Status: AdapterTrainer is implemented (merged from RandomLoRA/training/src). Its
+model is LoRA.uma.AdaptedUMA (LoRAModel + predict) or LoRA.interface.FakeAdaptedUMA
+on CPU; the Full / Random LoRA runs used their own loop with the same predict path.
+apply_relative_update_cap is still PSEUDOCODE, so fit() refuses a
+relative_update_cap; the locked probe settings use none (config probe section).
 """
 from __future__ import annotations
 
