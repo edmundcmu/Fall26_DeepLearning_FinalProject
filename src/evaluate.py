@@ -167,11 +167,12 @@ def main(argv=None) -> None:
         fairchem_version=importlib.metadata.version("fairchem-core"), torch_version=torch.__version__,
     )
     args.output.mkdir(parents=True)
-    (args.output / "metrics.json").write_text(json.dumps(result, indent=2, allow_nan=False, default=str) + "\n")
     np.savez_compressed(args.output / f"{args.dataset}_predictions.npz", energy=energies,
                         forces=np.concatenate(forces),
                         offsets=np.r_[0, np.cumsum([len(a) for a in frames])],
                         source_index=np.array([int(a.info["source_index"]) for a in frames]))
+    # metrics.json is written last: its presence marks a complete evaluation
+    (args.output / "metrics.json").write_text(json.dumps(result, indent=2, allow_nan=False, default=str) + "\n")
     print(json.dumps(result, indent=2, default=str), flush=True)
 
 

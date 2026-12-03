@@ -38,7 +38,7 @@ objective:                      # IDL Eq. (2)
   no_h_policy: population_unbiased  # [run] renormalize | skip_term | population_unbiased
   # [run] One calibration (offsets, sigma_e/h/cu) fitted on all 2250 train frames, shared by
   # every method, probes and selection included. Copied byte for byte from
-  # FullLoRA_FullData/full_2250_12epochs/artifacts/calibration.json (benny/full-lora-2250-12epochs).
+  # experiments/full_lora/full_2250_12epochs/artifacts/calibration.json (benny/full-lora-2250-12epochs).
   calibration: configs/calibration_u0_train.json
   calibration_sha256: 908cea92780c4a947d5cd774c8155940c78a54b2a0612f337ef997346f93737b
 
@@ -101,7 +101,7 @@ selection:
   force_gradient_seed: 41       # [proposed] A initialisation for the gradient (B = 0 at reset)
   # [run] Random LoRA: Python random.Random(20261202).sample of 5 distinct indices from the
   # 11 inclusion-maximal feasible subsets under the budget (no replacement). Masks:
-  # RandomLoRA/full_2250_five_masks/mask_manifest.json on benny/random-lora-2250-five-masks.
+  # experiments/random_lora/mask_manifest.json (benny/random-lora-2250-five-masks).
   random_mask_seed: 20261202
   n_random_masks: 5
 

@@ -1,0 +1,17 @@
+# Final training runs for scripts/run_suite.sh (docs/TRAINING.md).
+# One run per line: <name> <src.train arguments>. The runner adds --checkpoint, --out <suite>/<name>
+# and --resume; every run uses configs/adapter_selection.yaml final_training (seed 41, 27000 updates).
+#
+# Full LoRA and Random 01-05 were already trained with the scripts this runner replaced, using the
+# same loop (results in experiments/full_lora and experiments/random_lora). Uncomment to retrain.
+#Full_LoRA       --groups all
+#Random_01       --mask experiments/random_lora/mask_manifest.json --run random_01
+#Random_02       --mask experiments/random_lora/mask_manifest.json --run random_02
+#Random_03       --mask experiments/random_lora/mask_manifest.json --run random_03
+#Random_04       --mask experiments/random_lora/mask_manifest.json --run random_04
+#Random_05       --mask experiments/random_lora/mask_manifest.json --run random_05
+#
+# Selector masks: the files python -m src.selection --out runs/selection writes.
+FA-JOINT        --mask runs/selection/FA-JOINT.json
+FA-Independent  --mask runs/selection/FA-Independent.json
+Force-Gradient  --mask runs/selection/Force-Gradient.json

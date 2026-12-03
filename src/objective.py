@@ -4,7 +4,8 @@ One definition of Eq. (2) is used everywhere: probe training, the selector's
 J(S), and final adapter training. Its torch and numpy forms must agree.
 
 Status: implemented. EnergyCalibration and SpeciesBalancedObjective were merged
-from the Full / Random LoRA runs (RandomLoRA/training/src); TargetStack stacks
+from the Full / Random LoRA runs' code (a src/ snapshot last present in commit
+1cba5ee as RandomLoRA/training/src); TargetStack stacks
 labels, U0 predictions and probe responses row by row for probes.py and selection.py.
 """
 from __future__ import annotations

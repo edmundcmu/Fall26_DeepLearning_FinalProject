@@ -130,7 +130,7 @@ def test_test_split_is_locked():
 
 
 def test_calibration_reproduces_the_full_lora_run():
-    """src/ must give the calibration RandomLoRA/training/runs/lall used (legacy 500/100/200)."""
+    """src/ must give the calibration experiments/random_lora_preliminary/runs/lall used (legacy 500/100/200)."""
     pytest.importorskip("ase")
     from src.data import LEGACY_PREPARED_DIR, CuHData
 
@@ -139,7 +139,7 @@ def test_calibration_reproduces_the_full_lora_run():
     frames = [by_id[int(i)] for i in u0["source_index"]]
     fitted = EnergyCalibration.fit(frames, u0["energy"], u0["forces"], statistic="rms",
                                    prepared_dir=LEGACY_PREPARED_DIR)
-    saved = EnergyCalibration.load(ROOT / "RandomLoRA/training/runs/lall/calibration.json")
+    saved = EnergyCalibration.load(ROOT / "experiments/random_lora_preliminary/runs/lall/calibration.json")
     assert fitted.offsets.keys() == saved.offsets.keys()
     for key in saved.offsets:
         assert fitted.offsets[key] == pytest.approx(saved.offsets[key], rel=1e-9)

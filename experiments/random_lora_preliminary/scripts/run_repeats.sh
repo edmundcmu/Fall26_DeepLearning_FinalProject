@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Record of the preliminary Random LoRA repeats (masks 42 and 43) on the earlier 500 / 100-frame
 # split. The Python scripts it ran were removed when training and evaluation were merged into
-# src/train.py and src/evaluate.py, which use only the locked full split. To rerun these
-# preliminary runs, restore the originals from commit b03b57a:
-#   git checkout b03b57a -- RandomLoRA/training/scripts
+# src/train.py and src/evaluate.py, which train only on the locked full split. The originals are
+# in commit b03b57a under RandomLoRA/training/scripts/ (e.g. git show b03b57a:RandomLoRA/training/scripts/train_random_mask42.py).
 set -u
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate uma

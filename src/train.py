@@ -4,10 +4,14 @@ AdapterTrainer is the one training loop of the project. Probes call it for a few
 updates; `python -m src.train` runs final fresh training of one adapter mask with the
 locked final_training settings, for every method (Full, Random, FA-JOINT, ...):
 
-    python -m src.train --checkpoint <uma-m-1p1.pt> --groups all --out runs/final/Full_LoRA_s41
-    python -m src.train --checkpoint <uma-m-1p1.pt> --groups R_early S_late A_late \\
-        --out runs/final/FA-JOINT_s41
+    python -m src.train --checkpoint <uma-m-1p1.pt> --groups all --out runs/final_s41/Full_LoRA
+    python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/final_s41/Random_03 \\
+        --mask experiments/random_lora/mask_manifest.json --run random_03
+    python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/final_s41/FA-JOINT \\
+        --mask runs/selection/FA-JOINT.json
     # after an interruption, the same command with --resume continues from latest_state.pt
+
+scripts/run_suite.sh runs a list of such runs and evaluates each (docs/TRAINING.md).
 
 It reproduces the loop of the Full / Random LoRA runs (the train_*_2250.py scripts,
 last present in commit b03b57a): AdamW, batch 1, one numpy permutation of the train
@@ -206,6 +210,9 @@ class AdapterTrainer:
             torch.save(payload, temp)
             temp.replace(state_path)
 
+        if self.config.state_every and not resume:
+            save_state(0)  # so an interruption before the first state_every updates can resume
+
         start = time.perf_counter()
 
         for step in range(start_step + 1, self.config.max_updates + 1):
@@ -352,6 +359,45 @@ class AdapterTrainer:
         return total / len(frames)
 
 
+def groups_from_mask(path: Path, run: str | None, cfg: dict) -> tuple[list[str], dict]:
+    """The groups one mask file selects, and what to record about it in provenance.json.
+
+    path is either a selection result written by src.selection (<out>/<method>.json, e.g.
+    FA-JOINT.json or Random_03.json), or a Random LoRA mask manifest
+    (experiments/random_lora/mask_manifest.json), of which run names one entry.
+    """
+    import json
+
+    from .selection import RandomMaskSampler
+
+    payload = json.loads(Path(path).read_text())
+    known = list(cfg["adapters"]["groups"])
+    budget = int(cfg["selection"]["parameter_budget"])
+    if "runs" in payload:  # Random LoRA mask manifest
+        sel = cfg["selection"]
+        if payload["mask_sampling_seed"] != sel["random_mask_seed"] or \
+                len(payload["runs"]) != sel["n_random_masks"] or payload["budget"] != budget:
+            raise ValueError(f"{path}: mask manifest does not match the config selection section")
+        if list(payload["group_costs"]) != known:
+            raise ValueError(f"{path}: mask manifest groups differ from the config")
+        RandomMaskSampler.verify(payload, known, [payload["group_costs"][g] for g in known], budget)
+        names = [r["name"] for r in payload["runs"]]
+        if run not in names:
+            raise ValueError(f"{path} is a mask manifest: --run must be one of {names}")
+        entry = payload["runs"][names.index(run)]
+        return list(entry["groups"]), {"kind": "random_mask_manifest", "run": run,
+                                       "params": entry["trainable_parameters"],
+                                       "group_costs": payload["group_costs"]}
+    if "group_ids" in payload and "method" in payload:  # src.selection SelectionResult
+        if run is not None:
+            raise ValueError("--run only applies to a mask manifest")
+        if payload["budget"] != budget:
+            raise ValueError(f"{path}: selected under budget {payload['budget']}, config has {budget}")
+        return list(payload["group_ids"]), {"kind": "selection_result", "method": payload["method"],
+                                            "params": payload["total_params"]}
+    raise ValueError(f"{path}: neither a selection result nor a mask manifest")
+
+
 def main(argv=None) -> None:
     import argparse
     import json
@@ -363,8 +409,12 @@ def main(argv=None) -> None:
     parser = argparse.ArgumentParser(prog="python -m src.train",
                                      description="Final fresh training of one adapter mask (IDL §4.2-4.3).")
     parser.add_argument("--checkpoint", type=Path, required=True, help="the pinned uma-m-1p1.pt")
-    parser.add_argument("--groups", nargs="+", required=True, help="adapter groups to train, or 'all'")
-    parser.add_argument("--out", type=Path, required=True, help="new run directory")
+    which = parser.add_mutually_exclusive_group(required=True)
+    which.add_argument("--groups", nargs="+", help="adapter groups to train, or 'all' (Full LoRA)")
+    which.add_argument("--mask", type=Path,
+                       help="selection result (<selection out>/<method>.json) or Random LoRA mask manifest")
+    parser.add_argument("--run", help="with a mask manifest: which mask, e.g. random_03")
+    parser.add_argument("--out", type=Path, required=True, help="run directory")
     parser.add_argument("--seed", type=int, help="default: final_training.repeat_seeds[0]")
     parser.add_argument("--max-updates", type=int, help="default: final_training.max_updates")
     parser.add_argument("--state-every", type=int, default=50, help="updates between resumable states")
@@ -373,21 +423,33 @@ def main(argv=None) -> None:
     parser.add_argument("--device", default=None, help="default: cuda when available")
     args = parser.parse_args(argv)
 
+    # The run directory may already hold console logs; it may not hold another run's output.
     if args.resume and not (args.out / AdapterTrainer.STATE_FILE).is_file():
         parser.error(f"--resume needs {args.out / AdapterTrainer.STATE_FILE}")
-    if not args.resume and args.out.exists():
-        parser.error(f"{args.out} exists; pass --resume to continue it")
+    if not args.resume and any((args.out / n).exists() for n in AdapterTrainer.OUTPUT_FILES):
+        parser.error(f"{args.out} already holds a training run; pass --resume to continue it")
+    if args.run is not None and args.mask is None:
+        parser.error("--run needs --mask")
     cfg = yaml.safe_load(args.config.read_text())
     known = list(cfg["adapters"]["groups"])
-    groups = known if args.groups == ["all"] else list(args.groups)
-    unknown = [g for g in groups if g not in known]
-    if unknown or len(set(groups)) != len(groups):
-        parser.error(f"--groups must be distinct names from {known}, or 'all'")
+    mask = None
+    if args.mask is not None:
+        try:
+            requested, mask = groups_from_mask(args.mask, args.run, cfg)
+        except (ValueError, KeyError) as err:
+            parser.error(str(err))
+    else:
+        requested = known if args.groups == ["all"] else list(args.groups)
+    if any(g not in known for g in requested) or len(set(requested)) != len(requested):
+        parser.error(f"groups must be distinct names from {known}, or 'all'; got {requested}")
+    groups = [g for g in known if g in requested]  # config order
     ft = cfg["final_training"]
     if (ft["optimizer"], ft["lr_schedule"], ft["grad_clip"], ft["precision"]) != ("AdamW", "constant", None, "float32"):
         raise NotImplementedError("AdapterTrainer implements AdamW, constant lr, no clipping, float32 only")
     seed = args.seed if args.seed is not None else int(ft["repeat_seeds"][0])
     max_updates = args.max_updates or int(ft["max_updates"])
+
+    import torch
 
     from .data import PREPARED_DIR, SELECTOR_SPLIT_PATH, load_datasets
     from .LoRA import AdaptedUMA, LoRAConfig
@@ -407,31 +469,35 @@ def main(argv=None) -> None:
     }
     if inputs["checkpoint"] != cfg["model"]["checkpoint_sha256"]:
         raise ValueError(f"{args.checkpoint}: sha256 {inputs['checkpoint']} is not the locked checkpoint")
+    if mask is not None:
+        mask = {"file": str(args.mask), "sha256": file_sha256(args.mask), **mask}
     provenance_path = args.out / "provenance.json"
-    fixed = {"groups": groups, "seed": seed, "inputs_sha256": inputs}
+    fixed = {"groups": groups, "seed": seed, "mask": mask, "inputs_sha256": inputs}
     if args.resume:
         saved = json.loads(provenance_path.read_text())
-        if {k: saved[k] for k in fixed} != fixed:
-            raise ValueError("Groups, seed or inputs differ from the run being resumed")
+        if {k: saved.get(k) for k in fixed} != fixed:
+            raise ValueError("Groups, mask, seed or inputs differ from the run being resumed")
 
     data = load_datasets(["train", "checkpoint_val"])
     model = AdaptedUMA.from_checkpoint(args.checkpoint, LoRAConfig.from_yaml(args.config),
                                        device=device, task=cfg["model"]["task"])
     if list(model.group_ids()) != known:
         raise ValueError("Adapter groups differ from the config")
+    if mask is not None:
+        costs = mask.get("group_costs", {})
+        if any(model.param_count([g]) != c for g, c in costs.items()) or model.param_count(groups) != mask["params"]:
+            raise ValueError(f"{args.mask}: parameter counts differ from this model's adapters")
     model.reset(groups, seed)  # fresh adapters: A from the (seed, group) stream, B = 0
     trainer = AdapterTrainer(model, objective, TrainConfig(
         max_updates=max_updates, batch_size=int(ft["batch_size"]), lr=float(ft["lr"]),
         weight_decay=float(ft["weight_decay"]), seed=seed, checkpoint_every=int(ft["checkpoint_every"]),
         state_every=args.state_every, print_every=25))
 
-    import torch
-
     invocation = {"max_updates": max_updates, "git_commit": git_commit(), "device": device,
                   "cuda_device": torch.cuda.get_device_name() if device.startswith("cuda") else None,
                   "resume": args.resume}
     if not args.resume:
-        args.out.mkdir(parents=True)
+        args.out.mkdir(parents=True, exist_ok=True)
         provenance = {**fixed, "trainable_params": model.param_count(groups),
                       "train_frames": len(data["train"]), "checkpoint_val_frames": len(data["checkpoint_val"]),
                       "final_training": ft, "state_every": args.state_every, "test_used": False,

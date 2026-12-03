@@ -15,7 +15,7 @@ Before the first run, a budget of 171,520 was selected as a preliminary choice b
 | A_early | 32,000 |
 | A_late | 32,000 |
 
-The code enumerates combinations in the order above, first by subset size, then in `itertools.combinations` order. A candidate is included if its total cost is at most the budget and adding any omitted group would exceed the budget. These rules give 11 inclusion-maximal candidates. Each selection independently uses Python `random.Random(selection_seed).choice(candidates)`. This sampling is uniform over those 11 candidates, with replacement across seeds. The three resulting masks happen to be distinct. Seeds 42 and 43 were chosen after the first run and before either additional run started. Run `python selection_reproduce.py` to list all candidates, their costs, and the selected zero-based indices.
+The code enumerates combinations in the order above, first by subset size, then in `itertools.combinations` order. A candidate is included if its total cost is at most the budget and adding any omitted group would exceed the budget. These rules give 11 inclusion-maximal candidates. Each selection independently uses Python `random.Random(selection_seed).choice(candidates)`. This sampling is uniform over those 11 candidates, with replacement across seeds. The three resulting masks happen to be distinct. Seeds 42 and 43 were chosen after the first run and before either additional run started. `selection_reproduce.py` lists all candidates, their costs, and the selected zero-based indices (removed from the repository; `git show 1cba5ee:RandomLoRA/selection_reproduce.py`).
 
 | Selection seed | Candidate index | Selected groups | Parameters | Budget used |
 |---:|---:|---|---:|---:|
@@ -44,9 +44,16 @@ The same 100 validation configurations were used for checkpoint selection and re
 
 ## Files and reproducibility
 
-- `selection_reproduce.py` reproduces the complete candidate list and all three selections.
+These files moved from `RandomLoRA/` to `experiments/random_lora_preliminary/`; `training/configs`,
+`training/runs` and `training/scripts` are now `configs/`, `runs/` and `scripts/` here. The model
+code snapshot (`training/src`), the training and evaluation scripts, and `selection_reproduce.py`
+were removed when the project code was merged into `src/`; they are in commit 1cba5ee (for
+example `git show 1cba5ee:RandomLoRA/selection_reproduce.py`). These preliminary runs used the
+earlier 500 / 100 / 200 split, which `src/` no longer trains on.
+
+- `selection_reproduce.py` (removed, see above) reproduces the complete candidate list and all three selections.
 - `analysis/` contains individual-run plots, three-mask metrics and convergence plots, analysis code, and machine-readable results. Run `python analysis/analyze_repeats.py` to regenerate the three-mask plots from saved metrics and logs. `analysis/analyze.py` recreates the initial force plots and requires the original validation extxyz.
-- `training/` contains model implementation, training and evaluation scripts, configs, logs, predictions, best and final adapters, and optimizer resume states for all runs.
+- `configs/`, `runs/` and `scripts/` contain the run configs, logs, predictions and evaluation results, and the runner script.
 - `reference/` contains saved U0 and Full LoRA predictions and validation results used for comparison.
 - The original pretrained model checkpoint and DFT dataset are external dependencies and are not included. Training scripts retain original `/home/ubuntu/uma_cuh_baseline` paths and require the project's UMA/FAIRChem environment.
 

@@ -17,7 +17,8 @@ from ase.calculators.singlepoint import SinglePointCalculator  # noqa: E402
 
 from src.LoRA.interface import FakeAdaptedUMA  # noqa: E402
 from src.objective import EnergyCalibration, SpeciesBalancedObjective  # noqa: E402
-from src.train import AdapterTrainer, TrainConfig, main  # noqa: E402
+from src.data import REPO_ROOT  # noqa: E402
+from src.train import AdapterTrainer, TrainConfig, groups_from_mask, main  # noqa: E402
 
 CAL = EnergyCalibration({(2, 0): 0.1, (2, 2): -0.2}, 1.0, 1.0, 1.0, {})
 GROUPS = {"g1": 3, "g2": 2, "g3": 4}
@@ -119,30 +120,33 @@ def test_fit_reproduces_the_full_lora_training_loop(data, tmp_path):
         assert torch.equal(theta(tmp_path / "run/final_adapters.pt")[g], final_theta[g])
 
 
-def test_interrupted_run_resumes_to_the_same_result(data, tmp_path):
+@pytest.mark.parametrize("crash_at", [3, 13])
+def test_interrupted_run_resumes_to_the_same_result(data, tmp_path, crash_at):
     train, val = data
     trainer(fresh_model(data), 20).fit(ACTIVE, train, val, out_dir=tmp_path / "whole")
 
     # Crash in update 13: latest_state.pt is from update 10, training.jsonl already has 11 and 12,
-    # and best_adapters.pt may come from the validation at 12.
+    # and best_adapters.pt may come from the validation at 12. Crash in update 3: only the state
+    # saved before update 1 exists.
     model = fresh_model(data)
     predict, calls = model.predict, {"n": 0}
 
     def crashing_predict(frames, create_graph):
         calls["n"] += create_graph
-        if calls["n"] == 13:
+        if calls["n"] == crash_at:
             raise KeyboardInterrupt
         return predict(frames, create_graph)
 
     model.predict = crashing_predict
     with pytest.raises(KeyboardInterrupt):
         trainer(model, 20).fit(ACTIVE, train, val, out_dir=tmp_path / "cut")
-    assert len(rows(tmp_path / "cut")) == 12
-    assert torch.load(tmp_path / "cut/latest_state.pt", weights_only=False)["step"] == 10
+    saved_step = (crash_at - 1) // 5 * 5
+    assert len(rows(tmp_path / "cut")) == crash_at - 1
+    assert torch.load(tmp_path / "cut/latest_state.pt", weights_only=False)["step"] == saved_step
 
     result = trainer(fresh_model(data), 20).fit(ACTIVE, train, val, out_dir=tmp_path / "cut", resume=True)
     assert rows(tmp_path / "cut") == rows(tmp_path / "whole")
-    assert [r["step"] for r in result.log] == list(range(11, 21))
+    assert [r["step"] for r in result.log] == list(range(saved_step + 1, 21))
     for name in ("best_adapters.pt", "final_adapters.pt"):
         a, b = torch.load(tmp_path / "cut" / name, weights_only=True), torch.load(tmp_path / "whole" / name,
                                                                                   weights_only=True)
@@ -177,11 +181,59 @@ def test_fresh_run_never_overwrites_training_output(data, tmp_path):
 
 def test_cli_guards(tmp_path):
     (tmp_path / "done").mkdir()
-    with pytest.raises(SystemExit):  # an existing run is only continued with --resume
-        main(["--checkpoint", "uma.pt", "--groups", "all", "--out", str(tmp_path / "done")])
+    (tmp_path / "done/training.jsonl").write_text("")
+    base = ["--checkpoint", "uma.pt"]
+    with pytest.raises(SystemExit):  # a directory holding a run is only continued with --resume
+        main(base + ["--groups", "all", "--out", str(tmp_path / "done")])
     with pytest.raises(SystemExit):  # --resume needs latest_state.pt
-        main(["--checkpoint", "uma.pt", "--groups", "all", "--out", str(tmp_path / "done"), "--resume"])
+        main(base + ["--groups", "all", "--out", str(tmp_path / "done"), "--resume"])
     for groups in (["R_early", "X_late"], ["R_early", "R_early"]):
         with pytest.raises(SystemExit):
-            main(["--checkpoint", "uma.pt", "--groups", *groups, "--out", str(tmp_path / "new")])
+            main(base + ["--groups", *groups, "--out", str(tmp_path / "new")])
+    for extra in (["--mask", str(MANIFEST)],                              # which mask?
+                  ["--mask", str(MANIFEST), "--run", "random_06"],
+                  ["--groups", "all", "--run", "random_01"],              # --run without --mask
+                  ["--groups", "all", "--mask", str(MANIFEST), "--run", "random_01"]):
+        with pytest.raises(SystemExit):
+            main(base + extra + ["--out", str(tmp_path / "new")])
     assert not (tmp_path / "new").exists()
+
+
+MANIFEST = REPO_ROOT / "experiments/random_lora/mask_manifest.json"
+
+
+@pytest.fixture()
+def cfg():
+    import yaml
+
+    return yaml.safe_load((REPO_ROOT / "configs/adapter_selection.yaml").read_text())
+
+
+def test_mask_manifest_gives_the_random_lora_groups(cfg):
+    manifest = json.loads(MANIFEST.read_text())
+    for run in manifest["runs"]:
+        groups, record = groups_from_mask(MANIFEST, run["name"], cfg)
+        assert groups == run["groups"] and record["params"] == run["trainable_parameters"]
+    assert groups_from_mask(MANIFEST, "random_03", cfg)[0] == ["R_late", "S_early", "A_early"]
+
+
+def test_tampered_mask_manifest_is_refused(cfg, tmp_path):
+    manifest = json.loads(MANIFEST.read_text())
+    manifest["runs"][0]["groups"] = ["R_late", "S_late", "A_early"]  # not what the seed draws
+    (tmp_path / "m.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="differs from predeclare"):
+        groups_from_mask(tmp_path / "m.json", "random_01", cfg)
+
+
+def test_selection_result_gives_its_groups(cfg, tmp_path):
+    result = {"method": "FA-JOINT", "group_ids": ["R_early", "A_late"], "total_params": 71680,
+              "budget": cfg["selection"]["parameter_budget"]}
+    (tmp_path / "FA-JOINT.json").write_text(json.dumps(result))
+    groups, record = groups_from_mask(tmp_path / "FA-JOINT.json", None, cfg)
+    assert groups == ["R_early", "A_late"] and record == {"kind": "selection_result", "method": "FA-JOINT",
+                                                          "params": 71680}
+    with pytest.raises(ValueError, match="--run"):
+        groups_from_mask(tmp_path / "FA-JOINT.json", "random_01", cfg)
+    (tmp_path / "other.json").write_text(json.dumps({**result, "budget": 1}))
+    with pytest.raises(ValueError, match="budget"):
+        groups_from_mask(tmp_path / "other.json", None, cfg)

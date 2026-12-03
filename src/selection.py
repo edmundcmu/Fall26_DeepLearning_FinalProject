@@ -6,7 +6,7 @@ No model is loaded. Never reads checkpoint-validation or test labels.
 
     python -m src.selection --probes runs/probes --out runs/selection
         [--gradient-scores runs/probes/force_gradient.json]
-        [--random-manifest RandomLoRA/full_2250_five_masks/mask_manifest.json]
+        [--random-manifest experiments/random_lora/mask_manifest.json]
 
 Notation (IDL §4.2): r = DFT label - aligned U0 prediction (one row per energy and per
 force component), q_g = response of group g's probe, D = diag(d) the Eq. 2 row weights,
@@ -367,7 +367,7 @@ class RandomMaskSampler(Selector):
     def predeclare(group_ids, cost, budget, seed, n_masks, path=None) -> dict:
         """random.Random(seed).sample of n_masks distinct sets from maximal_feasible_sets.
 
-        This reproduces RandomLoRA/full_2250_five_masks/mask_manifest.json (seed 20261202,
+        This reproduces experiments/random_lora/mask_manifest.json (seed 20261202,
         5 masks). Must run BEFORE any probe response is inspected; refuses to overwrite.
         """
         cost = np.asarray(cost)
