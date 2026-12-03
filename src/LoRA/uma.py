@@ -38,8 +38,8 @@ class AdaptedUMA(LoRAModel):
     """LoRAModel on a full UMA module, plus predict(): the whole AdaptedUMAProtocol.
 
     predict() is the energy / force path of the full-data Full and Random LoRA runs
-    (FullLoRA_FullData/full_2250_12epochs/code/scripts/train_full_2250_12epochs.py),
-    generalised from one frame to a list of frames.
+    (train_full_2250_12epochs.py, last present in commit b03b57a), generalised from one
+    frame to a list of frames.
     """
 
     def __init__(self, model: nn.Module, config: LoRAConfig, task: str = "oc20"):

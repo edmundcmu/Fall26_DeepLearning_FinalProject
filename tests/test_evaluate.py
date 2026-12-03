@@ -73,6 +73,22 @@ def test_model_metrics_match_a_direct_computation():
     assert result["train_offset_aligned_energy_mae_eV_per_configuration"] == pytest.approx(aligned)
 
 
+def test_normalized_objective_is_the_mean_training_loss():
+    from src.objective import SpeciesBalancedObjective
+    from src.train import AdapterTrainer, TrainConfig
+
+    frames = make_frames()
+    model = FakeAdaptedUMA(frames, {"g": 3}, seed=0)
+    model.activate(["g"])
+    with torch.no_grad():
+        model.model.theta["g"].normal_()
+    objective = SpeciesBalancedObjective(CAL)
+    result, _, _ = evaluate_model(model, frames, CAL, objective)
+    checkpoint_val_loss = AdapterTrainer(model, objective, TrainConfig(1, 1, 1e-3, 0.0, 41)).evaluate(frames)
+    assert result["normalized_objective"] == pytest.approx(checkpoint_val_loss, rel=1e-12)
+    assert "normalized_objective" not in evaluate_model(model, frames, CAL)[0]
+
+
 def test_test_split_is_sealed(tmp_path):
     with pytest.raises(SystemExit):
         main(["--checkpoint", "uma.pt", "--label", "x", "--dataset", "test", "--output", str(tmp_path / "out")])

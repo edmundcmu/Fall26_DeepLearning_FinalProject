@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# Record of how the Full LoRA run (runs/full_2250_seed41) was executed on the GPU host.
+# The Python scripts it ran were merged into src/train.py and src/evaluate.py; the originals
+# are in commit b03b57a (git checkout b03b57a -- FullLoRA_FullData/full_2250_12epochs/code/scripts).
+# The same run with the merged code, from the repository root:
+#   python -m src.train --checkpoint <uma-m-1p1.pt> --groups all --out runs/final/Full_LoRA_s41
+#   python -m src.evaluate --checkpoint <uma-m-1p1.pt> --label U0 --output runs/eval/U0_checkpoint_val
+#   python -m src.evaluate --checkpoint <uma-m-1p1.pt> --label Full_LoRA_s41 \
+#       --adapters runs/final/Full_LoRA_s41/best_adapters.pt --output runs/eval/Full_LoRA_s41_checkpoint_val
+# Here the 9000-update run was resumed to 27000: the src.train command above with --resume
+# (resuming replays the same update sequence as one uninterrupted 27000-update run).
 set -u
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate uma

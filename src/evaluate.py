@@ -1,9 +1,11 @@
 """Final evaluation (IDL §4.3): U0 or a trained adapter mask on one locked dataset.
 
-Every number comes from the function that produced the U0 baseline,
+Every error comes from the function that produced the U0 baseline,
 experiments/uma_cuh_baseline/scripts/common.py:metrics (H / Cu / all force-component
 MAE and RMSE, raw energy MAE, and energy MAE after the U0 train offsets), so U0 and
-every adapted model are compared under one definition.
+every adapted model are compared under one definition. normalized_objective is the
+mean per-frame training objective (objective.torch_loss), as in the Full / Random
+LoRA evaluations (the evaluate_*.py scripts, last present in commit b03b57a).
 
     python -m src.evaluate --checkpoint <uma-m-1p1.pt> --label U0 \\
         --dataset checkpoint_val --output runs/eval/U0_checkpoint_val
@@ -44,14 +46,18 @@ def energy_offsets(frames, calibration) -> dict[str, float]:
     return {a.get_chemical_formula(): float(calibration.offsets[composition_key(a)]) for a in frames}
 
 
-def predict_frames(model, frames, log_every: int = 100) -> tuple[np.ndarray, list[np.ndarray]]:
-    """Predict one frame at a time in eval() mode: (energy per frame, forces per frame)."""
+def predict_frames(model, frames, log_every: int = 100, objective=None):
+    """Predict one frame at a time in eval() mode: (energy per frame, forces per frame, losses).
+
+    With an objective, losses holds objective.torch_loss of each frame, computed on the
+    predicted tensors themselves; otherwise it is None.
+    """
     import torch
 
     module = getattr(model, "model", None)
     if isinstance(module, torch.nn.Module):
         module.eval()
-    energies, forces = [], []
+    energies, forces, losses = [], [], []
     with torch.enable_grad():  # the forces themselves are a gradient
         for i, frame in enumerate(frames):
             energy, force = model.predict([frame], create_graph=False)
@@ -61,9 +67,11 @@ def predict_frames(model, frames, log_every: int = 100) -> tuple[np.ndarray, lis
                 raise FloatingPointError(f"non-finite prediction, source_index {frame.info.get('source_index')}")
             energies.append(e)
             forces.append(f)
+            if objective is not None:
+                losses.append(float(objective.torch_loss(energy, force, [frame]).detach()))
             if log_every and (i + 1) % log_every == 0:
                 print(f"predicted {i + 1}/{len(frames)}", flush=True)
-    return np.array(energies), forces
+    return np.array(energies), forces, (losses if objective is not None else None)
 
 
 def evaluate_predictions(frames, energies, forces, calibration) -> dict:
@@ -71,10 +79,17 @@ def evaluate_predictions(frames, energies, forces, calibration) -> dict:
     return reference_metrics()(frames, np.asarray(energies), list(forces), energy_offsets(frames, calibration))
 
 
-def evaluate_model(model, frames, calibration):
-    """(metrics, energies, forces) of a model with the AdaptedUMAProtocol predict()."""
-    energies, forces = predict_frames(model, frames)
-    return evaluate_predictions(frames, energies, forces, calibration), energies, forces
+def evaluate_model(model, frames, calibration, objective=None):
+    """(metrics, energies, forces) of a model with the AdaptedUMAProtocol predict().
+
+    With an objective, metrics also holds normalized_objective: the mean per-frame
+    training objective, as reported by the Full / Random LoRA evaluations.
+    """
+    energies, forces, losses = predict_frames(model, frames, objective=objective)
+    result = evaluate_predictions(frames, energies, forces, calibration)
+    if losses is not None:
+        result["normalized_objective"] = float(np.mean(losses))
+    return result, energies, forces
 
 
 def main(argv=None) -> None:
@@ -114,7 +129,7 @@ def main(argv=None) -> None:
     cfg = yaml.safe_load(args.config.read_text())
     seed_everything(41)  # TF32 off, deterministic cuDNN, as in the U0 baseline
     device = args.device or str(select_device())
-    _, calibration = objective_from_config(cfg["objective"])
+    objective, calibration = objective_from_config(cfg["objective"])
     checkpoint_sha = file_sha256(args.checkpoint)
     if checkpoint_sha != cfg["model"]["checkpoint_sha256"]:
         raise ValueError(f"{args.checkpoint}: sha256 {checkpoint_sha} is not the locked checkpoint")
@@ -126,7 +141,7 @@ def main(argv=None) -> None:
     if device.startswith("cuda"):
         torch.cuda.reset_peak_memory_stats()
     start = time.perf_counter()
-    result, energies, forces = evaluate_model(model, frames, calibration)
+    result, energies, forces = evaluate_model(model, frames, calibration, objective)
     elapsed = time.perf_counter() - start
 
     result.update(

@@ -32,6 +32,14 @@ List the sites each adapter group captures in a UMA checkpoint:
 python -m src.LoRA --checkpoint <uma-m-1p1.pt>
 ```
 
+Train one adapter mask from fresh adapters with the locked `final_training` settings (Full LoRA is
+`--groups all`; Random LoRA and FA-JOINT pass their groups). An interrupted run continues with `--resume`:
+
+```bash
+python -m src.train --checkpoint <uma-m-1p1.pt> --groups all --out runs/final/Full_LoRA_s41
+python -m src.train --checkpoint <uma-m-1p1.pt> --groups R_early S_late A_late --out runs/final/FA-JOINT_s41
+```
+
 Evaluate U0 or trained adapters with the U0 baseline's metric (test needs `--unlock-test --selection-record`):
 
 ```bash
