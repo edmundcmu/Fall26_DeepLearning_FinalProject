@@ -20,13 +20,20 @@ class ProbeRecord:
     trainable_params: int
     wall_seconds: float
     peak_gpu_bytes: int | None
-    path: Path  # npz: q_probe, q_dev, row metadata, source_index order
+    path: Path  # npz: q for every Q_SUBSETS entry, row metadata, source_index order
+    adapter_path: Path | None  # the probe's adapter weights (config probe.save_adapters)
+
+
+# Subsets every probe predicts on. Only probe_pool is trained on; probe_extra_a/b feed the
+# predeclared sensitivity fits (config selection.fit_sets), so they must be predicted now:
+# after reset the probe is gone unless its adapters were saved.
+Q_SUBSETS = ("probe_pool", "probe_extra_a", "probe_extra_b", "selector_dev")
 
 
 class ProbeRunner:
     def __init__(self, model, objective, calibration, split, frames, u0_stacks, config, out_dir: Path):
         # frames: train + val frames from CuHData
-        # u0_stacks: {"probe_pool": TargetStack, "selector_dev": TargetStack} of U0 predictions
+        # u0_stacks: {name: TargetStack of U0 predictions} for every name in Q_SUBSETS
         raise NotImplementedError
 
     def run(self, group_id: str, seed: int) -> ProbeRecord:
@@ -35,10 +42,11 @@ class ProbeRunner:
         # result = AdapterTrainer(model, objective, TrainConfig(
         #     max_updates=probe steps (20-50), relative_update_cap=kappa, seed=seed,
         #     checkpoint_every=None)).fit([group_id], split.subset(train, "probe_pool"))
-        # for name in ("probe_pool", "selector_dev"):
+        # for name in Q_SUBSETS:
         #     energy, forces = model.predict(split.subset(..., name), create_graph=False)
         #     q[name] = TargetStack.from_predictions(...) - u0_stacks[name]   # IDL Eq. 4
-        # save npz: q["probe_pool"], q["selector_dev"], row metadata, group_id, seed
+        # save npz: q[name] for every name, row metadata, group_id, seed
+        # if config.probe.save_adapters: save group_id's adapter state -> adapter_path
         # model.reset([group_id], seed)  # leave the model at U0 for the next probe
         # return ProbeRecord(... cost fields from result ...)
         raise NotImplementedError

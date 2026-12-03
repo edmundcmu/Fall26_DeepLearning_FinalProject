@@ -27,9 +27,13 @@ class ResponseBank:
     inputs_sha256: dict = field(default_factory=dict)
 
     @classmethod
-    def load(cls, probe_index, u0_run_dir, split, calibration, objective, seed) -> ResponseBank:
+    def load(cls, probe_index, u0_run_dir, split, calibration, objective, seed,
+             fit_set=("probe_pool",)) -> ResponseBank:
+        # fit_set: one entry of config selection.fit_sets. The *_probe arrays stack these
+        #     subsets in order; ("probe_pool",) is the reported selection, the longer sets
+        #     are the predeclared 100 / 150-frame sensitivity fits
         # U0 train/val predictions (evaluate.py *_predictions.npz) -> TargetStacks
-        #     for probe_pool and selector_dev
+        #     for the fit_set subsets and selector_dev
         # DFT labels of the same frames -> TargetStack.from_labels
         # r = labels - aligned U0                           (residual vector, IDL §4.2)
         # for each group in probe_index (chosen seed): load q_probe, q_dev;
@@ -183,6 +187,11 @@ def main():
     #                  RandomMaskSampler for each repeat):
     #     selector.select(bank, budget).to_json(out / f"{selector.name}.json")
     # ExactEnumerator().run(fitter, bank, budget, fa_joint_result) -> out / "enumeration.json"
+    # Sensitivity (reported only, never replaces the selections above):
+    #     for fit_set in config.selection.fit_sets[1:]: reload the bank with fit_set and rerun
+    #         FA-JOINT and FA-Independent -> out / "sensitivity" / f"{len(fit_set)}_blocks" / ...
+    #     bootstrap: resample probe_pool frames with replacement (bootstrap_resamples times),
+    #         refit Eq. 5, rerun both selectors; report how often each group set is chosen
     raise NotImplementedError
 
 

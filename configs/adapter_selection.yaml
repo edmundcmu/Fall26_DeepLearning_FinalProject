@@ -3,11 +3,18 @@
 # selection score is inspected; changing a value afterwards invalidates the comparison.
 
 data:
-  prepared_dir: i-x20/uma_cuh_baseline/data/prepared   # IDL §3.2 cell-family split (500/100/200)
-  split_seed: TBD               # selector-dev / checkpoint-val / probe-pool sampling
-  n_selector_dev: 50            # IDL §3.2
-  n_checkpoint_val: 50          # IDL §3.2
-  n_probe_pool: 40              # IDL §4.1: 30-50 training configurations
+  # Full cell-family split, every unique frame (2250/932/1035). The IDL §3.2 subsample
+  # (500/100/200) is i-x20/uma_cuh_baseline/data/prepared and is a strict subset of it.
+  prepared_dir: i-x20/uma_cuh_baseline/data/prepared_full
+  split_seed: 11785             # selector-dev / checkpoint-val / probe-block sampling (locked)
+  selector_split: configs/selector_split.json   # written once by `python -m src.data`; never overwritten
+  n_selector_dev: 466           # half of the 932 val frames (IDL §3.2 halves the val split)
+  n_checkpoint_val: 466         # the other half
+  n_probe_pool: 50              # IDL §4.1 upper bound (30-50); probes train here; main Eq. 5 fit
+  # SelectorSplit also draws probe_extra_a / probe_extra_b: two more blocks of n_probe_pool
+  # train frames, same (cell family x composition) counts, disjoint. Probes only predict on
+  # them (no training); they feed the predeclared sensitivity fits below. All three blocks
+  # stay in final training.
 
 model:
   checkpoint: uma-m-1p1         # IDL §5.2
@@ -46,11 +53,19 @@ probe:
   optimizer: TBD
   lr: TBD
   batch_size: TBD
+  save_adapters: true           # keep each probe's adapter weights: later checks need no retraining
 
 selection:
   parameter_budget: TBD         # trainable parameters, shared by every method
   ridge_lambda: TBD
   stop_policy: TBD              # fill_budget | positive_gain
+  # Predeclared sensitivity analysis of the Eq. 5 fit set (50 / 100 / 150 frames).
+  # The reported selection ALWAYS uses the first entry; the others are only reported.
+  fit_sets:
+    - [probe_pool]
+    - [probe_pool, probe_extra_a]
+    - [probe_pool, probe_extra_a, probe_extra_b]
+  bootstrap_resamples: TBD      # frame-level resampling of probe_pool, Eq. 5 refit, J(S) on selector_dev
   force_gradient_score: TBD     # e.g. sum of squared Frobenius norms of dL_F/dB
   force_gradient_cost_normalized: TBD
   random_mask_seed: TBD

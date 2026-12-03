@@ -1,0 +1,20 @@
+{
+  "split": "checkpoint_val",
+  "n_frames": 466,
+  "best_checkpoint": {
+    "step": 22500,
+    "val_loss": 0.021723366319055807,
+    "seed": 41
+  },
+  "fixed_calibration": "U0 offsets and scales fitted on 2250 training frames",
+  "test_used": false,
+  "models": {
+    "Random_LoRA": {
+      "raw_energy_MAE_eV_per_configuration": 1.5284670587987255,
+      "aligned_energy_MAE_eV_per_configuration": 0.08638846484923615,
+      "H_force_component_MAE_eV_per_A": 0.008649220190104034,
+      "Cu_force_component_MAE_eV_per_A": 0.004056252566193727,
+      "normalized_objective": 0.021723427690817525
+    }
+  }
+}

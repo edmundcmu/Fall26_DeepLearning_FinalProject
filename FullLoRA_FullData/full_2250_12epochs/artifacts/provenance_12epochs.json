@@ -1,0 +1,24 @@
+{
+  "sha256": {
+    "config": "8103fae8efaa00a345ac0a003c2fccc5507fcf2fb21b48a8f7b2e558671ae90e",
+    "adapter_config": "c8dbf4a5b8ce17b858f23d8425daed3926f9faf344d8c7af0e18479ba31d105b",
+    "selector_split": "3b09a5151071606b9ac178c6e8a80c2f0467368ce79b339a7246fc76465f57b6",
+    "prepared_manifest": "972eb548eda583406bf3de72db827e63ddec0a3704e402c1da0b2078d9a3767b",
+    "train": "2a6c8722e79a8ee59b19fec14aab271a1320a8e6c2ef339e585671cd0e2d8eec",
+    "val": "711cd4a20cbd91eb9e80ae08970ed0d2e0334f62c47bbd5204d1378c63fb8fc0",
+    "calibration": "908cea92780c4a947d5cd774c8155940c78a54b2a0612f337ef997346f93737b",
+    "checkpoint": "c30034edbf2e127f703f814cacb632661767da99b3e71c5b2ee5290510a52d68",
+    "trainer": "e52f8572aacf4bf0bb1179c7eb00f58e44241373a6d91ea87ec45597ea4504e3"
+  },
+  "branch_commit": "4e6d2c9988565e9f4bb98544e18a57c49c3078c0",
+  "training_frames": 2250,
+  "checkpoint_val_frames": 466,
+  "test_used": false,
+  "calibration_source": "U0 calibration fitted on 2250 training frames",
+  "batch_size": 1,
+  "validation_every_updates": 1125,
+  "checkpoint_every_updates": 50,
+  "seed": 41,
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "extension": "Resume original 9000-step state and continue to 27000 optimizer updates"
+}
