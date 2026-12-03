@@ -3,9 +3,9 @@
 One definition of Eq. (2) is used everywhere: probe training, the selector's
 J(S), and final adapter training. Its torch and numpy forms must agree.
 
-Status: EnergyCalibration and SpeciesBalancedObjective are implemented (merged
-from the Full / Random LoRA runs in RandomLoRA/training/src). TargetStack is
-still PSEUDOCODE.
+Status: implemented. EnergyCalibration and SpeciesBalancedObjective were merged
+from the Full / Random LoRA runs (RandomLoRA/training/src); TargetStack stacks
+labels, U0 predictions and probe responses row by row for probes.py and selection.py.
 """
 from __future__ import annotations
 
@@ -190,26 +190,85 @@ class TargetStack:
     source_index: np.ndarray  # (n_frames,) join key back to the dataset
 
     @classmethod
+    def _build(cls, frames, energy, forces) -> TargetStack:
+        """Stack per-frame energies (n_frames,) and concatenated forces (n_atoms, 3)."""
+        energy = np.asarray(energy, dtype=float).reshape(-1)
+        forces = np.asarray(forces, dtype=float)
+        n_atoms = [len(a) for a in frames]
+        if energy.shape != (len(frames),) or forces.shape != (sum(n_atoms), 3):
+            raise ValueError("Energy / force shapes do not match the frames")
+        numbers = np.concatenate([np.asarray(a.numbers) for a in frames])
+        if not np.all(np.isin(numbers, (1, 29))):
+            raise ValueError("Unexpected chemical element")
+
+        values, frame, row_type, atom = [], [], [], []
+        start = 0
+        for i, n in enumerate(n_atoms):
+            z = numbers[start:start + n]
+            values.append(energy[i:i + 1])
+            values.append(forces[start:start + n].reshape(-1))  # F_0x, F_0y, F_0z, F_1x, ...
+            frame.append(np.full(1 + 3 * n, i))
+            types = np.where(z == 1, ROW_F_H, ROW_F_CU)
+            row_type.append(np.concatenate([[ROW_E], np.repeat(types, 3)]))
+            atom.append(np.concatenate([[-1], np.repeat(np.arange(n), 3)]))
+            start += n
+        return cls(np.concatenate(values), np.concatenate(frame),
+                   np.concatenate(row_type), np.concatenate(atom),
+                   np.array([int(a.info["source_index"]) for a in frames], dtype=np.int64))
+
+    @classmethod
     def from_labels(cls, frames) -> TargetStack:
-        # E from atoms.get_potential_energy(); F from atoms.get_forces(apply_constraint=False)
-        # for each frame: append the energy row, then x, y, z of every atom
-        #     tagged ROW_F_H or ROW_F_CU by atomic number
-        raise NotImplementedError
+        """DFT labels: raw energies and forces (no constraint applied)."""
+        energy = [a.get_potential_energy() for a in frames]
+        forces = np.concatenate([a.get_forces(apply_constraint=False) for a in frames])
+        return cls._build(frames, energy, forces)
 
     @classmethod
     def from_predictions(cls, frames, energy, forces, calibration: EnergyCalibration) -> TargetStack:
-        # energy: (n_frames,); forces: (n_atoms_total, 3) concatenated in frame order
-        #     (the layout of evaluate.py's *_predictions.npz)
-        # energy rows use calibration.aligned_energy; force rows are unchanged
-        raise NotImplementedError
+        """Model predictions; energy rows are aligned (E - offset of the composition)."""
+        from .data import composition_key
+
+        aligned = calibration.aligned_energy(energy, [composition_key(a) for a in frames])
+        return cls._build(frames, aligned, forces)
+
+    @classmethod
+    def concat(cls, stacks) -> TargetStack:
+        """One stack from several (e.g. probe_pool + probe_extra_a); frame positions continue."""
+        stacks = list(stacks)
+        if not stacks:
+            raise ValueError("Nothing to concatenate")
+        shifts = np.cumsum([0] + [len(s.source_index) for s in stacks[:-1]])
+        out = cls(np.concatenate([s.values for s in stacks]),
+                  np.concatenate([s.frame + k for s, k in zip(stacks, shifts)]),
+                  np.concatenate([s.row_type for s in stacks]),
+                  np.concatenate([s.atom for s in stacks]),
+                  np.concatenate([s.source_index for s in stacks]))
+        if len(set(out.source_index.tolist())) != len(out.source_index):
+            raise ValueError("A frame appears in more than one stack")
+        return out
 
     def assert_aligned(self, other: TargetStack) -> None:
-        # identical source_index order, row_type and atom arrays
-        raise NotImplementedError
+        """Same frames in the same order, and the same row layout."""
+        for name in ("source_index", "frame", "row_type", "atom"):
+            if not np.array_equal(getattr(self, name), getattr(other, name)):
+                raise ValueError(f"TargetStacks are not aligned ({name} differs)")
+        if self.values.shape != other.values.shape:
+            raise ValueError("TargetStacks are not aligned (values shape differs)")
 
     def __sub__(self, other: TargetStack) -> TargetStack:
-        # assert_aligned(other); return a copy with values = self.values - other.values
-        raise NotImplementedError
+        self.assert_aligned(other)
+        return TargetStack(self.values - other.values, self.frame.copy(), self.row_type.copy(),
+                           self.atom.copy(), self.source_index.copy())
+
+    def to_arrays(self, prefix: str) -> dict[str, np.ndarray]:
+        """For np.savez: {prefix/values, prefix/frame, ...}."""
+        return {f"{prefix}/{k}": getattr(self, k)
+                for k in ("values", "frame", "row_type", "atom", "source_index")}
+
+    @classmethod
+    def from_arrays(cls, arrays, prefix: str) -> TargetStack:
+        return cls(*(np.asarray(arrays[f"{prefix}/{k}"])
+                     for k in ("values", "frame", "row_type", "atom", "source_index")))
 
 
 class SpeciesBalancedObjective:
@@ -224,7 +283,7 @@ class SpeciesBalancedObjective:
     - "skip_term": drop w_h and keep w_e, w_cu unchanged
     - "population_unbiased": scale w_h by (H-frame fraction of the batch) /
       (H-frame fraction of the train split), so the expected H weight over random
-      batches equals w_h. Used by the Full / Random LoRA runs; not yet listed in
+      batches equals w_h. Used by the Full / Random LoRA runs and locked in
       configs/adapter_selection.yaml. The train split is read from prepared_dir
       (default: data.PREPARED_DIR, the full split).
     """
@@ -429,6 +488,11 @@ class SpeciesBalancedObjective:
         )
         return we * le + wh * lh + wcu * lcu
 
+    def force_loss(self, energy, forces, batch):
+        """Force terms only, w_h L_F,H + w_cu L_F,Cu (the Force-Gradient control)."""
+        _, lh, lcu, (_, wh, wcu) = self._components(energy, forces, batch)
+        return wh * lh + wcu * lcu
+
     def parts(self, energy, forces, batch):
         le, lh, lcu, (we, wh, wcu) = self._components(
             energy, forces, batch
@@ -441,3 +505,28 @@ class SpeciesBalancedObjective:
             "L_F_Cu": float(lcu.detach()),
             "total": float(total.detach()),
         }
+
+
+def objective_from_config(objective_cfg: dict, prepared_dir=None):
+    """(SpeciesBalancedObjective, EnergyCalibration) from configs/adapter_selection.yaml.
+
+    Refuses a calibration file whose sha256 differs from objective.calibration_sha256:
+    probes, selection and final training must share one calibration.
+    """
+    from .data import REPO_ROOT
+    from .utils.runtime import file_sha256
+
+    path = REPO_ROOT / objective_cfg["calibration"]
+    digest = file_sha256(path)
+    if digest != objective_cfg["calibration_sha256"]:
+        raise ValueError(f"{path}: sha256 {digest} differs from the locked calibration")
+    calibration = EnergyCalibration.load(path)
+    if calibration.provenance.get("statistic") != objective_cfg["scale_statistic"]:
+        raise ValueError("Calibration statistic differs from objective.scale_statistic")
+    objective = SpeciesBalancedObjective(
+        calibration,
+        weights=(objective_cfg["w_energy"], objective_cfg["w_force_h"], objective_cfg["w_force_cu"]),
+        no_h_policy=objective_cfg["no_h_policy"],
+        prepared_dir=prepared_dir,
+    )
+    return objective, calibration

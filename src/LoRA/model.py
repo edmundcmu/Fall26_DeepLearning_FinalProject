@@ -33,7 +33,8 @@ def _group_seed(seed: int, group: str) -> int:
 
 
 class LoRAModel:
-    """Implements the adapter side of interface.AdaptedUMAProtocol (everything except predict).
+    """Implements the adapter side of interface.AdaptedUMAProtocol (everything except predict;
+    uma.AdaptedUMA adds predict for the real model).
 
     After construction every base parameter is frozen, every adapter is disabled,
     and the model output equals the unadapted model.

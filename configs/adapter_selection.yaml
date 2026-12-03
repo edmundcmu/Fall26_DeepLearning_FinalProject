@@ -1,6 +1,14 @@
 # Locked protocol for FA-JOINT adapter selection (IDL.pdf §3.3, §4).
-# Every TBD must be agreed by the team and frozen BEFORE any probe response or
+# Every value must be agreed by the team and frozen BEFORE any probe response or
 # selection score is inspected; changing a value afterwards invalidates the comparison.
+#
+# Filled 2026-12-02. Tags on each value:
+#   [run]      already used by the full-data Full LoRA / Random LoRA runs
+#              (branches benny/full-lora-2250-12epochs, benny/random-lora-2250-five-masks);
+#              every method must reuse it for a fair comparison
+#   [proposed] not used by any run yet; confirm before the first probe
+# The adapters section is unchanged from the file those runs hashed (sha256 c8dbf4a5...),
+# so they trained exactly the sites listed here.
 
 data:
   # Full cell-family split, every unique frame (2250/932/1035). The IDL §3.2 subsample
@@ -18,14 +26,21 @@ data:
 
 model:
   checkpoint: uma-m-1p1         # IDL §5.2
+  checkpoint_sha256: c30034edbf2e127f703f814cacb632661767da99b3e71c5b2ee5290510a52d68  # [run]
   task: oc20
+  inference_settings: traineval # [run]
 
 objective:                      # IDL Eq. (2)
   w_energy: 0.10
   w_force_h: 0.45
   w_force_cu: 0.45
-  scale_statistic: TBD          # rms | std of U0 residuals on the training subset
-  no_h_batch_policy: TBD        # renormalize | skip_term (Cu54 frames contain no H)
+  scale_statistic: rms          # [run] RMS of U0 residuals on the 2250 train frames
+  no_h_policy: population_unbiased  # [run] renormalize | skip_term | population_unbiased
+  # [run] One calibration (offsets, sigma_e/h/cu) fitted on all 2250 train frames, shared by
+  # every method, probes and selection included. Copied byte for byte from
+  # FullLoRA_FullData/full_2250_12epochs/artifacts/calibration.json (benny/full-lora-2250-12epochs).
+  calibration: configs/calibration_u0_train.json
+  calibration_sha256: 908cea92780c4a947d5cd774c8155940c78a54b2a0612f337ef997346f93737b
 
 adapters:                       # read by src/LoRA (LoRAConfig.from_yaml)
   rank: 2                       # IDL §4.1
@@ -45,36 +60,61 @@ adapters:                       # read by src/LoRA (LoRAConfig.from_yaml)
     S_late:  ['(^|\.)blocks\.[5-9]\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
     A_early: ['(^|\.)blocks\.[0-4]\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
     A_late:  ['(^|\.)blocks\.[5-9]\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+  # [run] trainable parameters per group (cost c_g), as counted by the Random LoRA suite:
+  # R_* 39,680 / S_* 99,840 / A_* 32,000; all six groups = 343,040.
 
-probe:
-  steps: TBD                    # IDL §4.1: 20-50 updates
-  relative_update_cap: TBD      # kappa in ||B A||_F / ||W||_F <= kappa
-  seeds: [TBD, TBD]             # second seed = probe-stability check (IDL §4.3)
-  optimizer: TBD
-  lr: TBD
-  batch_size: TBD
+probe:                          # IDL §4.1
+  steps: 50                     # [proposed] batch 1 x 50 updates = exactly one pass over probe_pool
+  batch_size: 1                 # [proposed] same as final training
+  frame_order: permutation      # [proposed] default_rng(seed).permutation of probe_pool, no repeats
+  optimizer: AdamW              # [proposed] same optimizer, lr and decay as final training,
+  lr: 1.0e-4                    #   no schedule, no gradient clipping: a probe is the first 50
+  weight_decay: 0.001           #   updates of final training with only this group switched on
+  relative_update_cap: null     # [proposed] no cap (IDL §4.1 kappa: deviation, report it);
+                                #   ||B A||_F / ||W||_F is still logged per group
+  seeds: [41, 42]               # [proposed] seeds[0] gives the reported selection (41 = final
+                                #   training seed); seeds[1] is the stability check, reported only
   save_adapters: true           # keep each probe's adapter weights: later checks need no retraining
 
 selection:
-  parameter_budget: TBD         # trainable parameters, shared by every method
-  ridge_lambda: TBD
-  stop_policy: TBD              # fill_budget | positive_gain
+  parameter_budget: 171520      # [run] half of all six groups; Random masks were drawn under it
+  # [proposed] Eq. 5 ridge, relative to the responses so it has no units:
+  #   lambda = ridge_lambda * mean_g ||D q_g||^2 over all K groups on the fit set
+  ridge_lambda: 1.0e-3
+  ridge_lambda_mode: relative
+  stop_policy: fill_budget      # [proposed] same budget use as Random and Full
+  infeasible_policy: skip       # [proposed] a group that no longer fits is skipped and the next
+                                #   one is tried, so every selection is an inclusion-maximal set
+  tie_break: [cost, group_order]  # [proposed] equal gain: smaller cost first, then group order
+  report_bound_hits: true       # [proposed] report how many a* sit at 0 or 1; never re-tune on it
   # Predeclared sensitivity analysis of the Eq. 5 fit set (50 / 100 / 150 frames).
   # The reported selection ALWAYS uses the first entry; the others are only reported.
   fit_sets:
     - [probe_pool]
     - [probe_pool, probe_extra_a]
     - [probe_pool, probe_extra_a, probe_extra_b]
-  bootstrap_resamples: TBD      # frame-level resampling of probe_pool, Eq. 5 refit, J(S) on selector_dev
-  force_gradient_score: TBD     # e.g. sum of squared Frobenius norms of dL_F/dB
-  force_gradient_cost_normalized: TBD
-  random_mask_seed: TBD
-  n_random_masks: 3             # one predeclared mask per paired repeat (IDL §4.3)
+  bootstrap_resamples: 1000     # [proposed] resample probe_pool FRAMES with replacement, refit
+                                #   Eq. 5, rerun the selectors, J(S) on selector_dev; reported only
+  bootstrap_seed: 11785         # [proposed]
+  force_gradient_score: sum_sq_frobenius_dLF_dB   # [proposed] sum over B matrices of ||dL_F/dB||_F^2
+  force_gradient_cost_normalized: true            # [proposed] s_g / c_g, like the FA gains
+  force_gradient_seed: 41       # [proposed] A initialisation for the gradient (B = 0 at reset)
+  # [run] Random LoRA: Python random.Random(20261202).sample of 5 distinct indices from the
+  # 11 inclusion-maximal feasible subsets under the budget (no replacement). Masks:
+  # RandomLoRA/full_2250_five_masks/mask_manifest.json on benny/random-lora-2250-five-masks.
+  random_mask_seed: 20261202
+  n_random_masks: 5
 
-final_training:
-  max_updates: 2000             # IDL §4.3; any increase to 4000 is decided before the suite
-  repeat_seeds: [TBD, TBD, TBD] # three paired repeats
-  checkpoint_every: TBD
-  optimizer: TBD
-  lr: TBD
-  batch_size: TBD
+final_training:                 # [run] every value: Full LoRA 2250 run, reused by Random LoRA
+  max_updates: 27000            # 12 epochs x 2250 frames; IDL §4.3 planned 2000-4000, raised
+                                #   after the Full LoRA plateau check
+  repeat_seeds: [41]            # one seed so far; IDL §4.3 planned three paired repeats, which
+                                #   would need new runs of EVERY method
+  checkpoint_every: 1125        # checkpoint_val objective every half epoch; best step kept
+  optimizer: AdamW
+  lr: 1.0e-4
+  weight_decay: 0.001
+  lr_schedule: constant
+  grad_clip: null
+  batch_size: 1
+  precision: float32
