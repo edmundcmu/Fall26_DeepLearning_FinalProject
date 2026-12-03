@@ -281,15 +281,16 @@ class SpeciesBalancedObjective:
     no_h_policy decides how a batch without H (Cu54 frames only) is weighted:
     - "renormalize": drop w_h and rescale w_e, w_cu to sum to 1
     - "skip_term": drop w_h and keep w_e, w_cu unchanged
-    - "population_unbiased": scale w_h by (H-frame fraction of the batch) /
-      (H-frame fraction of the train split), so the expected H weight over random
-      batches equals w_h. Used by the Full / Random LoRA runs and locked in
-      configs/adapter_selection.yaml. The train split is read from prepared_dir
+    - "population_unbiased" (default): scale w_h by (H-frame fraction of the
+      batch) / (H-frame fraction of the train split), so the expected H weight
+      over random batches equals w_h. Used by the Full / Random LoRA runs and
+      locked in configs/adapter_selection.yaml; the default so a directly built
+      objective scores like those runs. The train split is read from prepared_dir
       (default: data.PREPARED_DIR, the full split).
     """
 
     def __init__(self, calibration, weights=(0.10, 0.45, 0.45),
-                 no_h_policy="renormalize", prepared_dir=None):
+                 no_h_policy="population_unbiased", prepared_dir=None):
         self.calibration = calibration
         self.weights = tuple(float(w) for w in weights)
 

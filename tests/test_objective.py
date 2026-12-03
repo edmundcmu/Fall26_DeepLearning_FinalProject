@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 import torch
 
-from src.data import PREPARED_DIR, composition_key
+from src.data import PREPARED_DIR, REPO_ROOT, composition_key
 from src.objective import (ROW_E, ROW_F_CU, ROW_F_H, EnergyCalibration,
                            SpeciesBalancedObjective, TargetStack)
 
@@ -84,14 +84,22 @@ def test_numpy_and_torch_objective_agree(policy, n_h_per_frame):
     assert value == pytest.approx(float(loss), rel=1e-10)
 
 
-def test_row_weights_reproduce_eq2():
+def test_default_policy_is_the_locked_one():
+    import yaml
+    locked = yaml.safe_load((REPO_ROOT / "configs/adapter_selection.yaml").read_text())
+    assert SpeciesBalancedObjective(calibration()).no_h_policy == locked["objective"]["no_h_policy"]
+
+
+@pytest.mark.parametrize("policy", ["renormalize", "population_unbiased"])
+def test_row_weights_reproduce_eq2(policy):
     cal = calibration()
-    objective = SpeciesBalancedObjective(cal)
+    objective = SpeciesBalancedObjective(cal, no_h_policy=policy)
     batch, energy, forces = batch_and_predictions([2, 0, 2])
     stack = residual_stack(batch, energy, forces, cal)
     r = stack.values
     e, h, cu = (stack.row_type == t for t in (ROW_E, ROW_F_H, ROW_F_CU))
-    expected = (0.10 * np.mean((r[e] / cal.sigma_e) ** 2) + 0.45 * np.mean((r[h] / cal.sigma_h) ** 2)
+    w_h = 0.45 if policy == "renormalize" else 0.45 * (2 / 3) / objective.training_h_fraction
+    expected = (0.10 * np.mean((r[e] / cal.sigma_e) ** 2) + w_h * np.mean((r[h] / cal.sigma_h) ** 2)
                 + 0.45 * np.mean((r[cu] / cal.sigma_cu) ** 2))
     assert objective.numpy_value(stack) == pytest.approx(expected, rel=1e-12)
 
