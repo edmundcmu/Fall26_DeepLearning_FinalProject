@@ -11,13 +11,12 @@ At 12 epochs, validation loss from epochs 9.5–12 ranged from 0.0240 to 0.0272 
 
 The validation split was used both to select the checkpoint and to report these metrics, so it does not provide an independent final performance estimate. No test data was opened in this run; the project had evaluated frozen U0 on that test family previously. Only one training seed was used.
 
-To regenerate plots from the bundle with Python packages `numpy`, `matplotlib`, and `ase` installed:
+The analysis code is now `src/analysis/runs.py` (`full_lora_report`; the original
+`analyze_full_lora.py` is in commit a6c1fc9). To regenerate `analysis/` from the files in this
+repository and compare it with the committed files, from the repository root:
 
 ```sh
-python code/scripts/analyze_full_lora.py \
-  --run runs/full_2250_seed41 \
-  --val code/i-x20/uma_cuh_baseline/data/prepared_full/val/structures.extxyz \
-  --out analysis
+python -m src.analysis reproduce --only full_lora --out /tmp/analysis_check
 ```
 
 ## Complete bundle and model weights

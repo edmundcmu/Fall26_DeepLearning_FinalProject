@@ -15,3 +15,11 @@ The evaluation contains all 1,035 unique configurations in the existing oblique 
 Aligned energies use the previously saved U0 composition offsets fitted on the original 500 training configurations; no offsets were fitted on test data. `metrics.json` includes the offsets, counts, hashes and timing. `test_predictions.npz` contains energies, concatenated forces, offsets and source indices. Raw energy, aligned energy and per-species force MAEs were recomputed independently from these predictions and source labels.
 
 This run intentionally evaluated the previously sealed test family at the user's request. These labels and aggregate results are now observed and the set should not be treated as a completely untouched final test. The data lack trajectory identifiers and pretraining overlap has not been established. Metrics do not establish diffusion or MD accuracy.
+
+`analysis/` and `Matching_Analysis/` are regenerated from `test_full.extxyz`, `test_predictions.npz`
+and `metrics.json` by `src/analysis/u0_test.py` (their original scripts are in commit a6c1fc9).
+`Matching_Analysis/ANALYSIS_FINDINGS.md` was written by hand. From the repository root:
+
+```sh
+python -m src.analysis reproduce --only u0_test u0_test_matching --out /tmp/analysis_check
+```

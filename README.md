@@ -17,6 +17,7 @@ src/                      the pipeline, the only project code (run from the repo
   data.py  objective.py  probes.py  selection.py  train.py  evaluate.py
   LoRA/                   LoRA adapters: config, sites, layers, model, uma, interface
   utils/                  seeding, device and numeric settings
+  analysis/               figures and summaries of finished runs (python -m src.analysis)
 configs/                  locked experiment settings (adapter_selection.yaml, ...) and final_runs.txt
 scripts/run_suite.sh      standard runner: trains and evaluates every run of a runs file
 tests/                    pytest suite (python -m pytest)
@@ -50,6 +51,14 @@ python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/x/Full_LoRA --groups 
 python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/x/Random_03 \
     --mask experiments/random_lora/mask_manifest.json --run random_03
 python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/x/FA-JOINT --mask runs/selection/FA-JOINT.json
+```
+
+Analyse a finished suite against U0, Full LoRA and Random LoRA (figures, per-configuration CSV,
+summary), or regenerate every analysis committed under `experiments/` and compare it with the files:
+
+```bash
+python -m src.analysis suite runs/final_s41 --out runs/final_s41/analysis --full --random
+python -m src.analysis reproduce --out /tmp/analysis_check
 ```
 
 Evaluate U0 or trained adapters with the U0 baseline's metric (test needs `--unlock-test --selection-record`):

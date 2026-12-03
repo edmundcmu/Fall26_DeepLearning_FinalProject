@@ -109,25 +109,32 @@ runs/final_s41/
 `metrics.json` uses the U0 baseline's metric (`experiments/uma_cuh_baseline/scripts/common.py`):
 H / Cu / all force-component MAE and RMSE, raw energy MAE, energy MAE after the U0 train offsets,
 and `normalized_objective`, the mean training objective. All of these are computed on the 466
-checkpoint_val frames. A quick table of a suite:
+checkpoint_val frames.
+
+## 6. Analyse the suite
 
 ```bash
-python - runs/final_s41 <<'EOF'
-import json, sys
-from pathlib import Path
-for m in sorted(Path(sys.argv[1]).glob("*/eval_checkpoint_val/metrics.json")):
-    r = json.loads(m.read_text()); f = r["forces"]
-    print(f"{r['label']:16s} H {f['H']['mae_eV_per_A']:.6f}  Cu {f['Cu']['mae_eV_per_A']:.6f}  "
-          f"E_aligned {r['train_offset_aligned_energy_mae_eV_per_configuration']:.6f}  "
-          f"obj {r.get('normalized_objective', float('nan')):.6f}  params {r['trainable_params']}")
-EOF
+python -m src.analysis suite runs/final_s41 --out runs/final_s41/analysis --full --random
 ```
+
+This compares every evaluated run of the suite with U0, and with the finished Full LoRA run and the
+five Random LoRA runs (`--full`, `--random`). It writes the same files as the Random LoRA analysis:
+- `01_validation_curves.png`: checkpoint_val objective per half epoch
+- `02_metric_comparison.png`: aligned energy, H and Cu force MAE per run
+- `03_residual_distributions.png` and `04_energy_parity.png`
+- `per_configuration.csv`: per-frame residuals of every run
+- `run_metrics.csv`, `summary.json` and `ANALYSIS.md`: one row per run with its groups, parameter
+  count, best step and scores
+
+It also prints the table. Several suites can be analysed together
+(`python -m src.analysis suite runs/final_s41 runs/final_s42 --out ...`). A suite that retrained
+Full LoRA (a `Full_LoRA` line) uses that run instead of `--full`.
 
 To share results, copy everything except the `.pt` files into `experiments/<suite name>/` on a
 branch and open a pull request, as was done for `experiments/full_lora` and
 `experiments/random_lora`. Weights stay on the host or go in a release asset.
 
-## 6. Before the selector runs: probes and selection
+## 7. Before the selector runs: probes and selection
 
 The FA-JOINT / FA-Independent / Force-Gradient lines need `runs/selection/<method>.json`:
 
@@ -140,7 +147,7 @@ python -m src.selection --probes runs/probes --out runs/selection \
 
 Both refuse to overwrite their output. Probes skip finished (group, seed) pairs when rerun.
 
-## 7. Rules
+## 8. Rules
 
 - checkpoint_val is the only evaluation set for training decisions. The test set is sealed:
   `src.evaluate --dataset test` also needs `--unlock-test` and the frozen selection record, after
@@ -157,11 +164,19 @@ Both refuse to overwrite their output. Probes skip finished (group, seed) pairs 
 | `evaluate_checkpoint_val.py`, `evaluate_random_2250.py` | `python -m src.evaluate` (called by the runner) |
 | `RANDOM_RUN_DIR`, per-run `config.yaml` | one line in the runs file |
 | `run_random_suite.sh` | `scripts/run_suite.sh <suite> <runs file>` |
+| `analyze_random_suite.py`, `analyze_full_lora.py` | `python -m src.analysis suite` (step 6) |
 | `checkpoint_val_metrics.json` | `<run>/eval_checkpoint_val/metrics.json` |
 | `<name>_checkpoint_val_predictions.npz` | `<run>/eval_checkpoint_val/checkpoint_val_predictions.npz` |
 | `training.jsonl`, `latest_state.pt`, `best_adapters.pt`, `provenance.json` | same names, same place |
 
-The old scripts are in commit b03b57a (e.g.
-`git show b03b57a:RandomLoRA/full_2250_five_masks/scripts/train_random_2250.py`).
-`analyze_full_lora.py` and `analyze_random_suite.py` read the old file names; they work on the
-finished runs in `experiments/` and need adjusting before they can read a new suite.
+The old training and evaluation scripts are in commit b03b57a (e.g.
+`git show b03b57a:RandomLoRA/full_2250_five_masks/scripts/train_random_2250.py`), the old analysis
+scripts in commit a6c1fc9. `src/analysis` still regenerates every analysis committed under
+`experiments/` from the stored predictions and logs. To check this:
+
+```bash
+python -m src.analysis reproduce --out /tmp/analysis_check
+```
+
+Text outputs come out identical (U0 test-family numbers to the last digit's rounding). Figures
+are compared pixel by pixel when matplotlib 3.10.0, the version that drew them, is installed.

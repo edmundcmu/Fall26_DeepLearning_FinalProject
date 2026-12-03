@@ -10,8 +10,11 @@ Five distinct masks were sampled without replacement using Python `random.Random
 
 The validation set selected the best checkpoint as well as producing these comparison metrics, so these are not independent final test estimates. Energy alignment uses offsets fitted using frozen U0 predictions on the training data; raw-energy MAE is also reported. Two runs selected their final checkpoint, so 12 epochs do not prove convergence for every mask.
 
-To regenerate the analysis from this directory with Python, NumPy, matplotlib and ASE installed:
+The analysis code is now `src/analysis/runs.py` (`random_lora_report`; the original
+`analyze_random_suite.py` is in commit a6c1fc9). It reads `results/`, `mask_manifest.json` and the
+Full LoRA files in `experiments/full_lora`. To regenerate `analysis/` and compare it with the
+committed files, from the repository root:
 
 ```sh
-python3 code/analyze_random_suite.py --suite runs/random_2250 --full comparison/FullLoRA --val comparison/validation/structures.extxyz --out analysis
+python -m src.analysis reproduce --only random_lora --out /tmp/analysis_check
 ```

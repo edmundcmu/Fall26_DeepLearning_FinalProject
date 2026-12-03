@@ -52,7 +52,7 @@ example `git show 1cba5ee:RandomLoRA/selection_reproduce.py`). These preliminary
 earlier 500 / 100 / 200 split, which `src/` no longer trains on.
 
 - `selection_reproduce.py` (removed, see above) reproduces the complete candidate list and all three selections.
-- `analysis/` contains individual-run plots, three-mask metrics and convergence plots, analysis code, and machine-readable results. Run `python analysis/analyze_repeats.py` to regenerate the three-mask plots from saved metrics and logs. `analysis/analyze.py` recreates the initial force plots and requires the original validation extxyz.
+- `analysis/` contains individual-run plots, three-mask metrics and convergence plots, and machine-readable results. Its code (`analysis/analyze.py` and `analyze_repeats.py`, in commit a6c1fc9) is now `preliminary_report` in `src/analysis/runs.py`; `python -m src.analysis reproduce --only random_lora_preliminary --out /tmp/analysis_check` regenerates it from these files and the 100 validation frames in `experiments/uma_cuh_baseline/data/prepared`, and compares it with the committed files.
 - `configs/`, `runs/` and `scripts/` contain the run configs, logs, predictions and evaluation results, and the runner script.
 - `reference/` contains saved U0 and Full LoRA predictions and validation results used for comparison.
 - The original pretrained model checkpoint and DFT dataset are external dependencies and are not included. Training scripts retain original `/home/ubuntu/uma_cuh_baseline` paths and require the project's UMA/FAIRChem environment.

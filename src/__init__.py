@@ -8,5 +8,6 @@ Pipeline, in order:
     train.py      fresh adapter training of a selected mask
     evaluate.py   final locked evaluation
 
-Supporting packages: LoRA/ (the adapters) and utils/ (seeding, device).
+Supporting packages: LoRA/ (the adapters), utils/ (seeding, device) and analysis/ (figures
+and summaries of finished runs, including the regeneration of every analysis in experiments/).
 """
