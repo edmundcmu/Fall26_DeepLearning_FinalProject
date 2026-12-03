@@ -1,9 +1,17 @@
-# Random LoRA: 2,250 training frames, five masks
+# Random LoRA: five masks on 2,250 training frames
 
-Status: training in progress; results have not yet been added.
+This branch contains logs, metrics, predictions, plots, configurations and scripts. The full reproducibility bundle with adapter weights, optimizer states, training and validation data, and comparison inputs is available as the `random-lora-2250-five-masks` GitHub Release asset. Paths and the regeneration command below refer to that extracted bundle.
 
-The suite uses the same pretrained U0 checkpoint, training frames, 466-frame checkpoint validation split, calibration and training settings as the Full LoRA full-data run. Each mask starts from fresh adapters; all use training seed 41, batch size 1, 27,000 updates and validation every 1,125 updates. No test split is used.
+All five runs completed 12 epochs (27,000 updates) and used the same 466 checkpoint-validation frames, pretrained frozen U0, 2,250-frame training calibration and training order as the Full LoRA comparison. The full training-data sequence was checked against the Full LoRA log for every run. No test labels were opened for these runs. The U0 test family had been examined in earlier work, so it is not a pristine untouched project-wide test.
 
-`mask_manifest.json` records the predeclared selections. Python `random.Random(20261202).sample` selected five distinct indices without replacement from the 11 inclusion-maximal subsets under the 171,520-parameter budget. `candidate_population.json` records that population in enumeration order. The 163,840-parameter mask uses less than the budget because of discrete group sizes. This without-replacement protocol differs from the earlier preliminary with-replacement runs.
+Five distinct masks were sampled without replacement using Python `random.Random(20261202).sample` from the eleven inclusion-maximal candidates under a 171,520-parameter budget. See `code/mask_manifest.json` and `code/candidate_population.json` for the complete selection. All runs share training seed 41; the five results measure variation across selected masks, not independent training-seed variation. One mask has 163,840 parameters because the budget is an upper bound and groups have discrete sizes.
 
-The accompanying source is the run configuration and experiment implementation. Results and analysis will be added after all five evaluations have completed.
+`runs/random_2250/` contains each training log, configuration, calibration, best and final adapters, optimizer checkpoint, predictions and evaluation. `analysis/` contains plots, metrics and per-configuration data. `comparison/` contains the Full LoRA and U0 predictions and the validation frames required for analysis; `data/train/` contains the 2,250 training frames; `code/` contains the suite and project code. The pretrained U0 checkpoint and Python environment are not bundled.
+
+The validation set selected the best checkpoint as well as producing these comparison metrics, so these are not independent final test estimates. Energy alignment uses offsets fitted using frozen U0 predictions on the training data; raw-energy MAE is also reported. Two runs selected their final checkpoint, so 12 epochs do not prove convergence for every mask.
+
+To regenerate the analysis from this directory with Python, NumPy, matplotlib and ASE installed:
+
+```sh
+python3 code/analyze_random_suite.py --suite runs/random_2250 --full comparison/FullLoRA --val comparison/validation/structures.extxyz --out analysis
+```
