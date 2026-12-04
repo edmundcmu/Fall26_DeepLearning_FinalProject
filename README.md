@@ -15,6 +15,7 @@ conda activate uma
 ```
 src/                      the pipeline, the only project code (run from the repo root: python -m src.<module>)
   data.py  objective.py  probes.py  selection.py  train.py  evaluate.py
+  additivity.py           IDL §4.3 check: combined, scaled probe adapters vs summed responses
   LoRA/                   LoRA adapters: config, sites, layers, model, uma, interface
   utils/                  seeding, device and numeric settings
   analysis/               figures and summaries of finished runs (python -m src.analysis)
