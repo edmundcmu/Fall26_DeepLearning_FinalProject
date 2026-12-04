@@ -88,6 +88,14 @@ suite carries its own reference.
 - **More runs later** (e.g. after selection finished): append lines to the runs file and start the
   same command again. Changing or removing existing lines is refused. For that, use a new suite
   directory.
+- **Another protocol config** (e.g. the thirty-group `configs/adapter_selection_30g_L1000.yaml`):
+  set it for the whole suite, never in a run line:
+  `SELECTION_CONFIG=configs/adapter_selection_30g_L1000.yaml nohup bash scripts/run_suite.sh ...`.
+  Every `src.train` and `src.evaluate` call of the suite then uses it. The suite records it in
+  `config.txt` and refuses to continue under another config, so set the same variable when you
+  resume. Thirty-group Random masks come from `python -m src.random_masks` (one
+  `Random_0k.json` per mask, used as `--mask <file>`); `src.selection` lists every subset, which
+  thirty groups do not allow.
 
 ## 5. What a run leaves behind
 

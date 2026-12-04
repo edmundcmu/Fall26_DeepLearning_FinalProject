@@ -23,8 +23,11 @@
 # Rerunning the same command skips finished steps and resumes an interrupted training run from
 # its latest_state.pt. Lines may be appended to the runs file later; existing lines may not change.
 #
-# Environment: UMA_CHECKPOINT (default: the checkpoint path on the shared GPU host) and
-# CONDA_ENV (default uma; set it empty to use the Python already on PATH).
+# Environment: UMA_CHECKPOINT (default: the checkpoint path on the shared GPU host),
+# SELECTION_CONFIG (the protocol config of every src.train and src.evaluate call of the suite,
+# from the repository root; default configs/adapter_selection.yaml; the suite keeps the one it was
+# started with, in <suite>/config.txt) and CONDA_ENV (default uma; set it empty to use the Python
+# already on PATH).
 set -uo pipefail
 
 if [ $# -ne 2 ]; then
@@ -36,6 +39,7 @@ runs_file="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 suite="$(mkdir -p "$1" && cd "$1" && pwd)"
 checkpoint="${UMA_CHECKPOINT:-/home/ubuntu/uma_cuh_baseline/checkpoints/checkpoints/uma-m-1p1.pt}"
 conda_env="${CONDA_ENV-uma}"
+config="${SELECTION_CONFIG:-configs/adapter_selection.yaml}"
 
 if [ -n "$conda_env" ]; then
   source "$HOME/miniconda3/etc/profile.d/conda.sh"
@@ -46,6 +50,24 @@ export PYTHONPATH="$repo"
 
 status="$suite/status.txt"
 fail() { echo "FAILED=$1" > "$status"; echo "FAILED=$1" >&2; exit "$2"; }
+
+# Every run of a suite uses one config. Suites started before config.txt existed used the default.
+if [ ! -f "$config" ]; then
+  echo "SELECTION_CONFIG: no file $config (paths are from the repository root)" >&2
+  exit 2
+fi
+if [ -f "$suite/config.txt" ]; then
+  if [ "$(cat "$suite/config.txt")" != "$config" ]; then
+    echo "$suite was started with SELECTION_CONFIG=$(cat "$suite/config.txt"), not $config" >&2
+    exit 2
+  fi
+else
+  echo "$config" > "$suite/config.txt"
+fi
+if grep -Eq '^[^#].*(^|[[:space:]])--config([[:space:]=]|$)' "$runs_file"; then
+  echo "$runs_file: set the config with SELECTION_CONFIG, not --config in a run line" >&2
+  exit 2
+fi
 
 # The suite keeps the runs file it was started with; later invocations may only append to it.
 if [ -f "$suite/runs.txt" ]; then
@@ -62,8 +84,9 @@ evaluate() {  # <label> <run dir> [--adapters <file>]
   shift 2
   [ -f "$dir/evaluation_complete.txt" ] && return 0
   if [ ! -f "$dir/eval_checkpoint_val/metrics.json" ]; then  # metrics.json is written last
-    python -u -m src.evaluate --checkpoint "$checkpoint" --label "$label" --dataset checkpoint_val \
-      --output "$dir/eval_checkpoint_val" "$@" < /dev/null > "$dir/evaluation_console.log" 2>&1
+    python -u -m src.evaluate --checkpoint "$checkpoint" --config "$config" --label "$label" \
+      --dataset checkpoint_val --output "$dir/eval_checkpoint_val" "$@" \
+      < /dev/null > "$dir/evaluation_console.log" 2>&1
     rc=$?
     echo "EVALUATION_EXIT_CODE=$rc" >> "$dir/evaluation_console.log"
     [ "$rc" -eq 0 ] || fail "$label:evaluation:$rc" "$rc"
@@ -85,8 +108,8 @@ while read -r name args <&3; do
     resume=()
     if [ -f "$run/latest_state.pt" ]; then resume=(--resume); fi
     # $args is deliberately unquoted: it holds several src.train arguments.
-    python -u -m src.train --checkpoint "$checkpoint" --out "$run" $args ${resume[@]+"${resume[@]}"} \
-      < /dev/null >> "$run/training_console.log" 2>&1
+    python -u -m src.train --checkpoint "$checkpoint" --config "$config" --out "$run" $args \
+      ${resume[@]+"${resume[@]}"} < /dev/null >> "$run/training_console.log" 2>&1
     rc=$?
     echo "TRAIN_EXIT_CODE=$rc" >> "$run/training_console.log"
     [ "$rc" -eq 0 ] || fail "$name:train:$rc" "$rc"
