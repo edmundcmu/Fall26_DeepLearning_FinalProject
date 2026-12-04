@@ -183,3 +183,32 @@ def test_written_masks_are_read_by_train_and_the_command_reproduces(tmp_path):
     with pytest.raises(ValueError, match="method"):
         main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(fill), "--check",
               "--method", "maximal_uniform"])
+
+
+def test_budget_option_draws_the_masks_for_fa_joint_stops_parameter_count(tmp_path):
+    from src.train import groups_from_mask
+
+    cfg, costs = thirty_costs()
+    costs_file = tmp_path / "manifest.json"
+    costs_file.write_text(json.dumps(probe_manifest(cfg, costs)))
+    out = tmp_path / "b14336"
+    main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(out), "--budget", "14336"])
+    manifest = json.loads((out / "mask_manifest.json").read_text())
+    # one R and one A group (100 masks) or two A groups (45): nothing else is maximal
+    assert manifest["budget"] == 14336 and manifest["population"] == 145
+    assert manifest["mask_sampling_seed"] == cfg["selection"]["random_mask_seed"]
+    for mask in manifest["masks"]:
+        written = json.loads((out / f"{mask['name']}.json").read_text())
+        assert written["group_ids"] == mask["groups"] and written["budget"] == 14336
+        assert written["total_params"] == mask["trainable_parameters"] <= 14336
+        # src.train trains only masks of the configured budget; whether it should also train
+        # FA-JOINT-stop's budget-matched controls is open (docs/FA_JOINT_STOP.md)
+        with pytest.raises(ValueError, match="selected under budget"):
+            groups_from_mask(out / f"{mask['name']}.json", None, cfg)
+    main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(out), "--budget", "14336",
+          "--check"])
+    with pytest.raises(ValueError, match="budget"):  # checked against the configured budget
+        main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(out), "--check"])
+    with pytest.raises(ValueError, match="positive"):
+        main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(tmp_path / "x"),
+              "--budget", "0"])

@@ -11,6 +11,7 @@ and every probe the run needs is loaded before anything is written to --out.
         [--random-manifest <masks>/mask_manifest.json [more manifests]]
         [--seeds 41] [--config configs/adapter_selection.yaml]   (default: src.data.DEFAULT_CONFIG,
         [--workers 8] [--enumeration auto | all | reported | none]  thirty groups, a <= 10)
+        [--stop-random-manifest <masks at FA-JOINT-stop's parameter count>/mask_manifest.json]
 
 Diagnostic enumeration (enumeration.json): up to ENUMERATION_MAX_GROUPS groups, J(S) of every
 feasible subset (ExactEnumerator, seconds). Beyond (the 30-group config), J(S) of every
@@ -38,9 +39,18 @@ collinear groups would trade large opposite-sign coefficients that fit noise.
 FA-JOINT-prune (config selection.prune_zero_coefficients) is FA-JOINT followed by replacing
 groups that end at a* = 0; see PrunedGreedySelector. It is reported beside FA-JOINT.
 
+FA-JOINT-stop (config selection.report_stop_variant; post hoc, not in IDL) is FA-JOINT that
+stops at the first step without a positive gain, so it may use fewer parameters than the
+budget; see StoppingGreedySelector. Its own parameter count b* is then a second budget:
+FA-Independent, Force-Gradient and the --stop-random-manifest masks (drawn at b* with
+src.random_masks --budget) are run at b*, and every inclusion-maximal set at b* is scored
+(budget_matched/). The comparison at the configured budget is unchanged. docs/FA_JOINT_STOP.md.
+
 Ties (config selection.tie_break): gains, or J in the enumeration, that agree to TIE_RTOL
 are equal. They go to the smaller cost, then the smaller ||a*||^2 (the choice that
 extrapolates its probes least, the same preference as the ridge term), then group order.
+For the same reason stop_policy positive_gain counts a gain within TIE_RTOL of 0 as no gain:
+a group whose a* is 0 changes J only by rounding (seen: +2.6e-20) and must not be added.
 """
 from __future__ import annotations
 
@@ -118,6 +128,8 @@ def check_selection_config(sel: dict) -> list:
     if tuple(sel.get("tie_break", TIE_BREAK)) != TIE_BREAK:
         raise ValueError(f"selection.tie_break must be {list(TIE_BREAK)} (implemented order)")
     coefficient_upper_bound(sel.get("coefficient_upper_bound", 1.0))
+    if not isinstance(sel.get("report_stop_variant", False), bool):
+        raise ValueError("selection.report_stop_variant must be true or false")
     bound_variants = list(sel.get("coefficient_upper_bound_sensitivity") or [])
     for ub in bound_variants:
         coefficient_upper_bound(ub)
@@ -425,8 +437,8 @@ class GreedyForwardSelector(Selector):
                                     for g in candidates]}
             if len(tied) > 1:
                 entry["tied"] = [bank.group_ids[g] for g in tied]
-            if self.stop_policy == "positive_gain" and gain[best] <= 0:
-                log.append({**entry, "stopped": "no positive gain"})
+            if self.stop_policy == "positive_gain" and gain[best] <= TIE_RTOL * scale:
+                log.append({**entry, "stopped": "no positive gain (within TIE_RTOL of 0)"})
                 return S
             S, J_cur = S | {best}, J[best]
             log.append({**entry, "chosen": bank.group_ids[best],
@@ -436,6 +448,21 @@ class GreedyForwardSelector(Selector):
         log = []
         S = self._grow(bank, budget, frozenset(), log)
         return _result(self.name, bank, S, budget, log, self.fitter)
+
+
+class StoppingGreedySelector(GreedyForwardSelector):
+    """FA-JOINT-stop (config selection.report_stop_variant): FA-JOINT under stop_policy
+    positive_gain, whatever the configured stop_policy. Post hoc, not in IDL: added after the
+    thirty-group smoke selection showed FA-JOINT's J(selector_dev) lowest after two steps and
+    then flat or rising while fill_budget kept adding groups. Its set is a prefix of
+    FA-JOINT's greedy path and may leave budget unused, so it is compared with the other
+    methods at its own parameter count (budget_matched), never at the configured budget.
+    """
+
+    name = "FA-JOINT-stop"
+
+    def __init__(self, fitter: JointResidualFitter):
+        super().__init__(fitter, "positive_gain")
 
 
 class PrunedGreedySelector(GreedyForwardSelector):
@@ -521,8 +548,8 @@ class IndependentSelector(Selector):
                      "cost": int(bank.cost[g])}
             if g in ties:
                 entry["tied"] = ties[g]
-            if self.stop_policy == "positive_gain" and gain[g] <= 0:
-                log.append({**entry, "decision": "stop: no positive gain"})
+            if self.stop_policy == "positive_gain" and gain[g] <= TIE_RTOL * scale:
+                log.append({**entry, "decision": "stop: no positive gain (within TIE_RTOL of 0)"})
                 break
             if feasible(S, g, bank.cost, budget):
                 S = S | {g}
@@ -933,16 +960,34 @@ class MaximalEnumerator:
 
 
 def run_fa_selectors(bank, sel_cfg, budget) -> tuple[JointResidualFitter, dict[str, SelectionResult]]:
-    """sel_cfg: config selection; a missing coefficient_upper_bound means 1 (as run) and a
-    missing prune_zero_coefficients means FA-JOINT-prune is not run."""
+    """sel_cfg: config selection; a missing coefficient_upper_bound means 1 (as run), a
+    missing prune_zero_coefficients means FA-JOINT-prune is not run, and a missing
+    report_stop_variant means FA-JOINT-stop is not run."""
     fitter = JointResidualFitter(bank, sel_cfg["ridge_lambda"], sel_cfg.get("ridge_lambda_mode", "relative"),
                                  sel_cfg.get("coefficient_upper_bound", 1.0))
     results = {"FA-JOINT": GreedyForwardSelector(fitter, sel_cfg["stop_policy"]).select(bank, budget)}
     if sel_cfg.get("prune_zero_coefficients", False):
         results["FA-JOINT-prune"] = PrunedGreedySelector(fitter, sel_cfg["stop_policy"]).select(bank, budget)
+    if sel_cfg.get("report_stop_variant", False):
+        results["FA-JOINT-stop"] = StoppingGreedySelector(fitter).select(bank, budget)
     results["FA-Independent"] = IndependentSelector(
         fitter, sel_cfg["stop_policy"], sel_cfg.get("infeasible_policy", "skip")).select(bank, budget)
     return fitter, results
+
+
+def budget_matched(stop: SelectionResult, fitter: JointResidualFitter, bank: ResponseBank,
+                   sel_cfg: dict, scores: dict | None, masks: list[dict]) -> dict[str, SelectionResult]:
+    """The controls at FA-JOINT-stop's own parameter count b* = stop.total_params: FA-Independent
+    and Force-Gradient (scores None: not run) selected with budget b*, and the Random masks
+    (load_random_masks at b*). FA-JOINT-stop itself is listed with budget b*."""
+    b = int(stop.total_params)
+    out = {stop.method: replace(stop, budget=b),
+           "FA-Independent": IndependentSelector(fitter, sel_cfg["stop_policy"],
+                                                 sel_cfg.get("infeasible_policy", "skip")).select(bank, b)}
+    if scores is not None:
+        out["Force-Gradient"] = GradientRankSelector(scores, fitter).select(bank, b)
+    out.update(random_results(masks, bank, b, fitter))
+    return out
 
 
 def bootstrap(bank: ResponseBank, objective, sel_cfg, budget, n: int, seed: int) -> dict:
@@ -983,6 +1028,10 @@ def main(argv=None) -> None:
     parser.add_argument("--random-manifest", type=Path, nargs="+",
                         help="predeclared Random LoRA masks: one or more mask_manifest.json "
                              "(RandomMaskSampler.predeclare or src.random_masks, either method)")
+    parser.add_argument("--stop-random-manifest", type=Path, nargs="+",
+                        help="Random masks drawn at FA-JOINT-stop's parameter count b* "
+                             "(src.random_masks --budget b*), scored in budget_matched/; needs "
+                             "config selection.report_stop_variant")
     parser.add_argument("--seeds", nargs="+", type=int,
                         help="probe seeds to use (default: probe.seeds); must include probe.seeds[0], "
                              "e.g. --seeds 41 before the seed-42 probes exist")
@@ -1006,12 +1055,15 @@ def main(argv=None) -> None:
     exact = len(groups) <= ENUMERATION_MAX_GROUPS  # every feasible subset; else maximal sets only
     enumeration_mode = resolve_enumeration(args.enumeration, len(groups))
 
-    def enumerate_sets(fitter, bank, results) -> dict:
+    def enumerate_sets(fitter, bank, results, at_budget=budget) -> dict:
         if exact:
-            return ExactEnumerator().run(fitter, bank, budget, results)
-        return MaximalEnumerator(args.workers, progress=True).run(fitter, bank, budget, results)
+            return ExactEnumerator().run(fitter, bank, at_budget, results)
+        return MaximalEnumerator(args.workers, progress=True).run(fitter, bank, at_budget, results)
 
     bound_variants = check_selection_config(sel)
+    stop_variant = bool(sel.get("report_stop_variant", False))
+    if args.stop_random_manifest and not stop_variant:
+        raise ValueError("--stop-random-manifest needs config selection.report_stop_variant: true")
     protocol = check_probe_protocol(args.probes, cfg)
     out = args.out
     if out.exists():
@@ -1047,8 +1099,20 @@ def main(argv=None) -> None:
     def add_random(results, fitter, bank):
         results.update(random_results(random_masks, bank, budget, fitter))
 
-    out.mkdir(parents=True)
     fitter, results = run_fa_selectors(bank, sel, budget)
+    matched = None
+    # b* is known only now; its masks are checked before anything is written. An empty
+    # FA-JOINT-stop set (no positive first gain) has nothing to match.
+    if stop_variant and results["FA-JOINT-stop"].group_ids:
+        b_stop = results["FA-JOINT-stop"].total_params
+        try:
+            stop_masks = load_random_masks(args.stop_random_manifest or [], sel, groups, bank.cost, b_stop)
+        except ValueError as err:
+            raise ValueError(f"{err}. FA-JOINT-stop uses b* = {b_stop:,} parameters: draw its masks "
+                             f"with python -m src.random_masks --budget {b_stop}. Nothing was "
+                             "written") from None
+        matched = budget_matched(results["FA-JOINT-stop"], fitter, bank, sel, scores, stop_masks)
+    out.mkdir(parents=True)
     if scores is not None:
         results["Force-Gradient"] = GradientRankSelector(scores, fitter).select(bank, budget)
     add_random(results, fitter, bank)
@@ -1057,6 +1121,31 @@ def main(argv=None) -> None:
     enumeration = enumerate_sets(fitter, bank, results) if enumeration_mode != "none" else None
     if enumeration:
         (out / "enumeration.json").write_text(json.dumps(enumeration, indent=2) + "\n")
+
+    # --- reported only: every method at FA-JOINT-stop's own parameter count b* ----------
+    # The enumeration at b* always runs: its mean is the uniform-Random expectation at b*
+    # (145 maximal sets for R9 + A9; a b* near the budget costs as much as the one above).
+    matched_summary = None
+    if matched is not None:
+        b_stop = results["FA-JOINT-stop"].total_params
+        (out / "budget_matched").mkdir()
+        for name, res in matched.items():
+            if name != "FA-JOINT-stop":  # its selection is FA-JOINT-stop.json above
+                res.to_json(out / "budget_matched" / f"{name}.json")
+        matched_enum = enumerate_sets(fitter, bank, matched, at_budget=b_stop)
+        (out / "budget_matched" / "enumeration.json").write_text(json.dumps(matched_enum, indent=2) + "\n")
+        matched_summary = {
+            "note": "post hoc (config report_stop_variant): every method at FA-JOINT-stop's "
+                    "parameter count; the configured-budget comparison is the reported one",
+            "params": b_stop, "fraction_of_budget": b_stop / budget,
+            "n_maximal": matched_enum.get("n_maximal"),
+            "uniform_random_mean_J": matched_enum["distribution"]["mean"] if "distribution" in matched_enum
+            else float(np.mean([t["J"] for t in matched_enum["table"] if t["maximal"]])),
+            "best_maximal": matched_enum["best_maximal"],
+            "methods": {name: {"groups": res.group_ids, "params": res.total_params,
+                               "J_selector_dev": res.J_selector_dev,
+                               "rank_maximal": matched_enum["methods"][name]["rank_maximal"]}
+                        for name, res in matched.items()}}
 
     # --- reported only: fit-set size, probe seed, bootstrap -----------------------------
     sensitivity = {}
@@ -1125,6 +1214,7 @@ def main(argv=None) -> None:
                     for name, res in results.items()},
         "singleton_bound_hits": bound_hits(singles, fitter.upper_bound),
         "best_maximal": enumeration["best_maximal"] if enumeration else None,
+        "budget_matched": matched_summary,
         "sensitivity": sensitivity,
         "upper_bound_sensitivity": bound_sensitivity,
         "bootstrap_fraction_of_reported": {

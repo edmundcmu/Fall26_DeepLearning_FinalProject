@@ -16,8 +16,8 @@ from src.objective import ROW_E, ROW_F_CU, ROW_F_H, SpeciesBalancedObjective, Ta
 from src.selection import (ENUMERATION_MAX_GROUPS, TIE_BREAK, ExactEnumerator,  # noqa: E402
                            GradientRankSelector, GreedyForwardSelector, IndependentSelector,
                            JointResidualFitter, MaximalEnumerator, PrunedGreedySelector, RandomMaskSampler,
-                           ResponseBank, SelectionResult, bootstrap, bound_hits,
-                           check_selection_config, feasible, load_random_masks,
+                           ResponseBank, SelectionResult, StoppingGreedySelector, bootstrap, bound_hits,
+                           budget_matched, check_selection_config, feasible, load_random_masks,
                            maximal_feasible_sets, random_results, resolve_probe_seeds,
                            run_fa_selectors)
 
@@ -245,6 +245,89 @@ def test_budget_is_never_exceeded_and_masks_are_maximal():
             assert S in maximal, (trial, selector.name)  # fill_budget + skip -> nothing else fits
         stop = GreedyForwardSelector(fitter, "positive_gain").select(bank, budget)
         assert stop.total_params <= budget
+
+
+class _Nudged:
+    """A fitter whose J is lower by delta for every set holding group g: g gains delta."""
+
+    def __init__(self, fitter, g, delta):
+        self.fitter, self.g, self.delta = fitter, g, delta
+
+    def __getattr__(self, name):
+        return getattr(self.fitter, name)
+
+    def score(self, S):
+        return self.fitter.score(S) - (self.delta if self.g in {int(x) for x in S} else 0.0)
+
+
+def test_positive_gain_stops_at_a_rounding_size_gain():
+    # g2 is orthogonal to the residual, so a*_g2 = 0 and adding g2 changes J only by rounding
+    # (the thirty-group smoke run: +2.6e-20, and the stop rule added A7 at a* = 0)
+    bank = bank_from([1.0, 0.0], [[1.0, 0.0], [0.0, 1.0]], [1, 1])
+    fitter = JointResidualFitter(bank, 0.0, "absolute")
+    for delta, expected in ((1e-15, ["g1"]), (1e-3, ["g1", "g2"])):  # rounding / a real gain
+        nudged = _Nudged(fitter, 1, delta)
+        assert GreedyForwardSelector(nudged, "positive_gain").select(bank, 2).group_ids == expected
+        assert StoppingGreedySelector(nudged).select(bank, 2).group_ids == expected
+        assert IndependentSelector(nudged, "positive_gain").select(bank, 2).group_ids == expected
+        assert GreedyForwardSelector(nudged).select(bank, 2).group_ids == ["g1", "g2"]  # fill_budget
+
+
+def two_group_bank(seed=2, rows=60):
+    """Thirty groups; only R9 and A9 explain the residual, the others are noise."""
+    rng = np.random.default_rng(seed)
+
+    def block():
+        Q = rng.normal(size=(rows, 30)) * 0.1
+        return Q[:, [9, 29]].sum(axis=1) + rng.normal(size=rows) * 0.01, Q
+
+    (r, Q), (rd, Qd) = block(), block()
+    return ResponseBank(GROUPS30, COSTS30.copy(), r, rd, Q, Qd, np.ones(rows), np.ones(rows))
+
+
+def test_fa_joint_stop_is_reported_only_when_configured_and_is_a_prefix_of_fa_joint():
+    bank = two_group_bank()
+    _, plain = run_fa_selectors(bank, SEL, BUDGET)
+    assert "FA-JOINT-stop" not in plain
+    _, results = run_fa_selectors(bank, {**SEL, "report_stop_variant": True}, BUDGET)
+    assert {k: r.group_ids for k, r in results.items() if k != "FA-JOINT-stop"} == \
+        {k: r.group_ids for k, r in plain.items()}  # the other methods do not change
+    stop, joint = results["FA-JOINT-stop"], results["FA-JOINT"]
+    path = [e["chosen"] for e in joint.log if "chosen" in e]
+    assert stop.group_ids and set(stop.group_ids) == set(path[:len(stop.group_ids)])
+    assert {"R9", "A9"} <= set(stop.group_ids)
+    assert stop.total_params < joint.total_params <= BUDGET and stop.budget == BUDGET
+    J = [e["J_after"] for e in stop.log if "chosen" in e]
+    assert all(b < a for a, b in zip(J, J[1:])) and "stopped" in stop.log[-1]
+
+
+def test_budget_matched_controls_run_at_fa_joint_stops_parameter_count(tmp_path):
+    from src.random_masks import draw_masks
+
+    budget = 26000  # small enough to enumerate in a test
+    bank = random_bank(COSTS30, seed=4, groups=GROUPS30)
+    sel = {**SEL, "report_stop_variant": True, "random_mask_seed": 11, "n_random_masks": 3}
+    fitter, results = run_fa_selectors(bank, sel, budget)
+    stop = results["FA-JOINT-stop"]
+    b = stop.total_params
+    assert 0 < b <= budget
+    path = tmp_path / "mask_manifest.json"
+    path.write_text(json.dumps(draw_masks(GROUPS30, dict(zip(GROUPS30, COSTS30.tolist())), b, 11, 3,
+                                          "maximal_uniform")))
+    masks = load_random_masks([path], sel, GROUPS30, COSTS30, b)
+    scores = {g: float(i) for i, g in enumerate(GROUPS30)}
+    matched = budget_matched(stop, fitter, bank, sel, scores, masks)
+    assert list(matched) == ["FA-JOINT-stop", "FA-Independent", "Force-Gradient",
+                             "Random_01", "Random_02", "Random_03"]
+    assert matched["FA-JOINT-stop"].group_ids == stop.group_ids
+    for name, res in matched.items():
+        assert res.budget == b and res.total_params <= b, name
+    enumeration = MaximalEnumerator().run(fitter, bank, b, matched)
+    for name in list(matched)[1:]:  # the controls fill b*
+        assert enumeration["methods"][name]["maximal"], name
+    assert "Force-Gradient" not in budget_matched(stop, fitter, bank, sel, None, [])
+    with pytest.raises(ValueError, match="do not reproduce"):  # drawn for another count
+        load_random_masks([path], sel, GROUPS30, COSTS30, b + 1)
 
 
 def test_independent_skips_a_group_that_no_longer_fits():
@@ -607,6 +690,8 @@ def test_check_selection_config_refuses_what_the_code_does_not_implement():
         check_selection_config({"random_mask_method": "uniform"})
     with pytest.raises(ValueError, match="positive"):
         check_selection_config({"coefficient_upper_bound_sensitivity": [10.0, 0.0]})
+    with pytest.raises(ValueError, match="report_stop_variant"):
+        check_selection_config({"report_stop_variant": "yes"})
     assert check_selection_config({"coefficient_upper_bound_sensitivity": [10.0, None]}) == [10.0, None]
     assert check_selection_config({}) == []  # absent keys: the defaults as run
 
@@ -614,7 +699,8 @@ def test_check_selection_config_refuses_what_the_code_does_not_implement():
 def test_30_group_config_differs_only_in_groups_random_masks_and_bound():
     """adapter_selection_30g_L1000.yaml: every section but adapters / selection is v2's
     (1000-update probes); adapters and selection are the main config's except the groups,
-    the Random LoRA seed and count, and the Eq. 5 upper bound (10; 1 is a sensitivity)."""
+    the Random LoRA seed and count, the Eq. 5 upper bound (10; 1 is a sensitivity) and the
+    post hoc FA-JOINT-stop report (docs/FA_JOINT_STOP.md)."""
     import yaml
 
     def load(name):
@@ -633,9 +719,9 @@ def test_30_group_config_differs_only_in_groups_random_masks_and_bound():
 
     assert drop(alt["adapters"], "groups") == drop(main["adapters"], "groups")
     own = ("random_mask_seed", "n_random_masks", "coefficient_upper_bound",
-           "coefficient_upper_bound_sensitivity")
+           "coefficient_upper_bound_sensitivity", "report_stop_variant")
     assert drop(alt["selection"], *own) == drop(main["selection"], *own)
-    assert [alt["selection"][k] for k in own] == [20261203, 3, 10.0, [1.0, None]]
+    assert [alt["selection"].get(k) for k in own] == [20261203, 3, 10.0, [1.0, None], True]
     assert main["selection"]["coefficient_upper_bound"] == 1.0  # six groups: as run
     assert list(alt["adapters"]["groups"]) == GROUPS30
     for old, patterns in main["adapters"]["groups"].items():  # R_early = R0..R4, block by block

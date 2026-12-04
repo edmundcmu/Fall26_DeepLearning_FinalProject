@@ -163,6 +163,13 @@ selection:
   # [proposed] Also report FA-JOINT-prune (FA-JOINT unchanged): drop selected groups at a* = 0,
   #   refill the budget greedily, keep the new set only if it lowers J(selector_dev).
   prune_zero_coefficients: true
+  # [proposed 2026-12-04, post hoc; not in IDL; docs/FA_JOINT_STOP.md] Also report FA-JOINT-stop:
+  #   FA-JOINT that stops at the first step without a positive gain (within the tie tolerance),
+  #   added after the smoke selection showed J(selector_dev) lowest after two greedy steps. Its
+  #   parameter count b* is set by the selection, so FA-Independent, Force-Gradient and Random
+  #   masks drawn at b* (src.random_masks --budget b*; same seed and count) are rerun at b* and
+  #   reported in budget_matched/. Never replaces the comparison at parameter_budget.
+  report_stop_variant: true
   # Predeclared sensitivity analysis of the Eq. 5 fit set (50 / 100 / 150 frames).
   # The reported selection ALWAYS uses the first entry; the others are only reported.
   fit_sets:
