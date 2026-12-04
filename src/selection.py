@@ -11,14 +11,26 @@ No model is loaded. Never reads checkpoint-validation or test labels.
 Notation (IDL §4.2): r = DFT label - aligned U0 prediction (one row per energy and per
 force component), q_g = response of group g's probe, D = diag(d) the Eq. 2 row weights,
 so that sum((d * residual) ** 2) is the objective. For a group set S:
-    Eq. 5   a*_S = argmin_{0 <= a <= 1} ||D_fit (r_fit - Q_fit,S a)||^2 + lambda ||a||^2
+    Eq. 5   a*_S = argmin_{0 <= a <= u} ||D_fit (r_fit - Q_fit,S a)||^2 + lambda ||a||^2
     J(S)    = ||D_dev (r_dev - Q_dev,S a*_S)||^2        (fit on probe frames, score on selector_dev)
     Eq. 6   gain(g | S) = (J(S) - J(S + g)) / c_g
+u = config selection.coefficient_upper_bound: 1 (as run) uses at most the whole probe update,
+never more; null drops the upper bound (a >= 0 only). The lower bound 0 is fixed: a probe is a
+gradient step, so a < 0 would run a group against its own descent direction, and nearly
+collinear groups would trade large opposite-sign coefficients that fit noise.
+
+FA-JOINT-prune (config selection.prune_zero_coefficients) is FA-JOINT followed by replacing
+groups that end at a* = 0; see PrunedGreedySelector. It is reported beside FA-JOINT.
+
+Ties (config selection.tie_break): gains, or J in the enumeration, that agree to TIE_RTOL
+are equal. They go to the smaller cost, then the smaller ||a*||^2 (the choice that
+extrapolates its probes least, the same preference as the ridge term), then group order.
 """
 from __future__ import annotations
 
 import itertools
 import json
+import math
 import random
 from abc import ABC, abstractmethod
 from collections import Counter
@@ -30,7 +42,19 @@ import numpy as np
 from .objective import TargetStack
 
 DEV_SUBSET = "selector_dev"
-BOUND_TOL = 1e-9  # a* this close to 0 or 1 counts as sitting on the bound
+BOUND_TOL = 1e-9  # a* this close (relative) to 0 or the upper bound counts as sitting on it
+TIE_RTOL = 1e-9   # values this close (relative to their scale) are equal: rounding, not data
+TIE_BREAK = ("cost", "coefficient_norm", "group_order")  # must match config selection.tie_break
+
+
+def coefficient_upper_bound(value) -> float:
+    """Config selection.coefficient_upper_bound -> the numeric bound; null means none."""
+    if value is None:
+        return math.inf
+    value = float(value)
+    if not value > 0:
+        raise ValueError("coefficient_upper_bound must be positive or null")
+    return value
 
 
 @dataclass
@@ -122,12 +146,14 @@ class ResponseBank:
                        d_probe=objective.row_weights(new), probe_stack=new)
 
 
-def _box_ridge_solve(G: np.ndarray, h: np.ndarray) -> np.ndarray:
-    """argmin_{0 <= a <= 1} a^T G a - 2 h^T a for a small symmetric PSD G.
+def _box_ridge_solve(G: np.ndarray, h: np.ndarray, upper: float = 1.0) -> np.ndarray:
+    """argmin_{0 <= a <= upper} a^T G a - 2 h^T a for a small symmetric PSD G.
 
     Written as a bounded least-squares problem ||M a - c||^2 with M^T M = G and
     M^T c = h (eigendecomposition, so a singular G from identical columns is fine)
-    and solved exactly by bounded-variable least squares.
+    and solved exactly by bounded-variable least squares. upper=math.inf keeps only
+    a >= 0. A singular G (identical columns, no ridge) has many minimisers; the
+    ridge term makes a* unique.
     """
     from scipy.optimize import lsq_linear
 
@@ -141,7 +167,7 @@ def _box_ridge_solve(G: np.ndarray, h: np.ndarray) -> np.ndarray:
     if M.shape[0] < M.shape[1]:  # rank deficient (no ridge): pad to a square system
         M = np.vstack([M, np.zeros((M.shape[1] - M.shape[0], M.shape[1]))])
         c = np.concatenate([c, np.zeros(M.shape[0] - len(c))])
-    return np.clip(lsq_linear(M, c, bounds=(0.0, 1.0), method="bvls").x, 0.0, 1.0)
+    return np.clip(lsq_linear(M, c, bounds=(0.0, upper), method="bvls").x, 0.0, upper)
 
 
 class JointResidualFitter:
@@ -149,9 +175,12 @@ class JointResidualFitter:
 
     Both are quadratic in a, so the (M x K) arrays are reduced once to K x K Gram
     matrices; every fit and score afterwards costs a few microseconds.
+    upper_bound: config selection.coefficient_upper_bound (None = no upper bound).
     """
 
-    def __init__(self, bank: ResponseBank, ridge_lambda: float, mode: str = "relative"):
+    def __init__(self, bank: ResponseBank, ridge_lambda: float, mode: str = "relative",
+                 upper_bound: float | None = 1.0):
+        self.upper = coefficient_upper_bound(upper_bound)
         A = bank.d_probe[:, None] * bank.Q_probe
         b = bank.d_probe * bank.r_probe
         self.G, self.h = A.T @ A, A.T @ b
@@ -175,7 +204,7 @@ class JointResidualFitter:
                 self._cache[key] = (np.zeros(0), self.J_empty)
             else:
                 G = self.G[np.ix_(idx, idx)] + self.lam * np.eye(len(idx))
-                a = _box_ridge_solve(G, self.h[idx])
+                a = _box_ridge_solve(G, self.h[idx], self.upper)
                 J = self.J_empty - 2 * self.hd[idx] @ a + a @ self.Gd[np.ix_(idx, idx)] @ a
                 self._cache[key] = (a, max(float(J), 0.0))
         return self._cache[key]
@@ -192,6 +221,16 @@ class JointResidualFitter:
         idx = sorted(int(g) for g in S)
         return {self.group_ids[g]: float(a) for g, a in zip(idx, self.fit(S))}
 
+    def coef_norm(self, S) -> float:
+        """||a*_S||^2: how far, in total, the fit extrapolates the probes (tie-break)."""
+        a = self.fit(S)
+        return float(a @ a)
+
+    @property
+    def upper_bound(self) -> float | None:
+        """The bound as written in config and JSON (None = no upper bound)."""
+        return None if math.isinf(self.upper) else self.upper
+
 
 @dataclass
 class SelectionResult:
@@ -207,6 +246,7 @@ class SelectionResult:
     probe_seed: int | None
     log: list[dict]
     inputs_sha256: dict
+    coefficient_upper_bound: float | None = 1.0  # Eq. 5 bound (None = none); older files: 1
 
     def to_json(self, path) -> None:
         # refuse to overwrite; final training reads this file
@@ -224,8 +264,20 @@ def feasible(S, g: int, cost: np.ndarray, budget: int) -> bool:
 
 
 def _rank_key(value: float, g: int, cost: np.ndarray):
-    # larger value first; ties: smaller cost, then group order (config selection.tie_break)
+    # Force-Gradient ranking: larger score first; ties: smaller cost, then group order
     return (-value, int(cost[g]), g)
+
+
+def _pick_best(candidates, value: dict, tie_key, scale: float):
+    """(best, tied): the largest value; values within TIE_RTOL * scale of it are ties,
+    resolved by the smallest tie_key (config selection.tie_break)."""
+    top = max(value[c] for c in candidates)
+    tied = [c for c in candidates if value[c] >= top - TIE_RTOL * scale]
+    return (tied[0] if len(tied) == 1 else min(tied, key=tie_key)), tied
+
+
+def _gain_scale(fitter: JointResidualFitter, cost: np.ndarray) -> float:
+    return fitter.J_empty / float(np.min(cost))  # the size of a gain, for TIE_RTOL
 
 
 def _result(method, bank, S, budget, log, fitter=None) -> SelectionResult:
@@ -238,7 +290,8 @@ def _result(method, bank, S, budget, log, fitter=None) -> SelectionResult:
         J_selector_dev=fitter.score(idx) if fitter else None,
         J_empty=fitter.J_empty if fitter else None,
         fit_set=list(bank.fit_set), probe_seed=bank.seed, log=log,
-        inputs_sha256=dict(bank.inputs_sha256))
+        inputs_sha256=dict(bank.inputs_sha256),
+        coefficient_upper_bound=fitter.upper_bound if fitter else None)
 
 
 class Selector(ABC):
@@ -258,24 +311,80 @@ class GreedyForwardSelector(Selector):
             raise ValueError("stop_policy must be fill_budget or positive_gain")
         self.fitter, self.stop_policy = fitter, stop_policy
 
-    def select(self, bank, budget):
-        S, J_cur, log = frozenset(), self.fitter.score(()), []
+    def _grow(self, bank, budget, S, log, banned=frozenset()):
+        """Greedy steps from S until nothing fits (or no positive gain); never adds banned."""
+        J_cur, scale = self.fitter.score(S), _gain_scale(self.fitter, bank.cost)
         while True:
-            candidates = [g for g in range(len(bank.group_ids)) if feasible(S, g, bank.cost, budget)]
+            candidates = [g for g in range(len(bank.group_ids))
+                          if g not in banned and feasible(S, g, bank.cost, budget)]
             if not candidates:
-                break
+                return S
             J = {g: self.fitter.score(S | {g}) for g in candidates}  # refits a* for each set
             gain = {g: (J_cur - J[g]) / bank.cost[g] for g in candidates}
-            best = min(candidates, key=lambda g: _rank_key(gain[g], g, bank.cost))
-            entry = {"iteration": len(log) + 1, "J_before": J_cur,
-                     "candidates": [{"group": bank.group_ids[g], "J": J[g], "gain": gain[g]}
+            best, tied = _pick_best(candidates, gain, scale=scale, tie_key=lambda g: (
+                int(bank.cost[g]), self.fitter.coef_norm(S | {g}), g))
+            entry = {"iteration": 1 + sum("iteration" in e for e in log), "J_before": J_cur,
+                     "candidates": [{"group": bank.group_ids[g], "J": J[g], "gain": gain[g],
+                                     "a_sq_norm": self.fitter.coef_norm(S | {g})}
                                     for g in candidates]}
+            if len(tied) > 1:
+                entry["tied"] = [bank.group_ids[g] for g in tied]
             if self.stop_policy == "positive_gain" and gain[best] <= 0:
                 log.append({**entry, "stopped": "no positive gain"})
-                break
+                return S
             S, J_cur = S | {best}, J[best]
             log.append({**entry, "chosen": bank.group_ids[best],
                         "coefficients": self.fitter.coefficients(S), "J_after": J_cur})
+
+    def select(self, bank, budget):
+        log = []
+        S = self._grow(bank, budget, frozenset(), log)
+        return _result(self.name, bank, S, budget, log, self.fitter)
+
+
+class PrunedGreedySelector(GreedyForwardSelector):
+    """FA-JOINT-prune: FA-JOINT, then replace groups whose a* = 0 (config prune_zero_coefficients).
+
+    Greedy selection never removes a group, so one chosen early can end at a* = 0 once later
+    groups cover its direction: it adds nothing (J is identical without it) but spends budget.
+    Such groups are dropped and never re-added, the freed budget is refilled by the same
+    greedy steps, and this repeats until no a* = 0 is left.
+
+    The new set is kept only if it LOWERS J(selector_dev); otherwise FA-JOINT's set stands.
+    Two cases revert: the refill raised J (under fill_budget it adds the best candidate even
+    at a negative gain), or nothing better could be refilled, e.g. the freed budget fits
+    only dropped or already chosen groups. Dropping alone never changes J, so keeping such a
+    set would leave budget unused for nothing; FA-JOINT's set is inclusion-maximal like
+    every other method's. Reported next to FA-JOINT, which is unchanged; FA-Independent (the
+    no-interaction control) is never pruned.
+    """
+
+    name = "FA-JOINT-prune"
+
+    def select(self, bank, budget):
+        log = []
+        first = S = self._grow(bank, budget, frozenset(), log)
+        banned = frozenset()
+        while True:
+            zeros = frozenset(g for g, a in zip(sorted(S), self.fitter.fit(S)) if a <= BOUND_TOL)
+            if not zeros:
+                break
+            S, banned = S - zeros, banned | zeros
+            log.append({"pruned": [bank.group_ids[g] for g in sorted(zeros)],
+                        "J_after": self.fitter.score(S)})  # unchanged: those a* were 0
+            S = self._grow(bank, budget, S, log, banned)
+        if S == first:
+            return _result(self.name, bank, S, budget, log, self.fitter)
+        J_first, J_new, tol = self.fitter.score(first), self.fitter.score(S), TIE_RTOL * self.fitter.J_empty
+        unused = int(budget - bank.cost[sorted(S)].sum())
+        if J_new < J_first - tol:
+            log.append({"kept": "J lowered", "J_before": J_first, "J_after": J_new,
+                        "unused_budget": unused})
+        else:
+            log.append({"reverted": "refill raised J" if J_new > J_first + tol else "J not lowered",
+                        "J_refilled": J_new, "J_kept": J_first, "unused_budget_if_kept": unused,
+                        "refilled_groups": [bank.group_ids[g] for g in sorted(S)]})
+            S = first
         return _result(self.name, bank, S, budget, log, self.fitter)
 
 
@@ -301,12 +410,21 @@ class IndependentSelector(Selector):
         K, J0 = len(bank.group_ids), self.fitter.score(())
         J = {g: self.fitter.score({g}) for g in range(K)}
         gain = {g: (J0 - J[g]) / bank.cost[g] for g in range(K)}
-        order = sorted(range(K), key=lambda g: _rank_key(gain[g], g, bank.cost))
+        scale, left, order, ties = _gain_scale(self.fitter, bank.cost), list(range(K)), [], {}
+        while left:  # rank by gain; ties as in FA-JOINT, with a* of the group alone
+            g, tied = _pick_best(left, gain, scale=scale, tie_key=lambda c: (
+                int(bank.cost[c]), self.fitter.coef_norm({c}), c))
+            order.append(g)
+            left.remove(g)
+            if len(tied) > 1:
+                ties[g] = [bank.group_ids[t] for t in tied]
         S, log = frozenset(), []
         for rank, g in enumerate(order, start=1):
             entry = {"rank": rank, "group": bank.group_ids[g], "J_single": J[g],
                      "a_single": float(self.fitter.fit({g})[0]), "gain": gain[g],
                      "cost": int(bank.cost[g])}
+            if g in ties:
+                entry["tied"] = ties[g]
             if self.stop_policy == "positive_gain" and gain[g] <= 0:
                 log.append({**entry, "decision": "stop: no positive gain"})
                 break
@@ -422,14 +540,27 @@ class ExactEnumerator:
             results: dict[str, SelectionResult]) -> dict:
         K, cost = len(bank.group_ids), bank.cost
         maximal = set(maximal_feasible_sets(cost, budget))
-        table = []
+        rows = []  # (combo, row); combos come in group order, the last tie-break
         for size in range(K + 1):
             for combo in itertools.combinations(range(K), size):
                 if int(cost[list(combo)].sum()) <= budget:
-                    table.append({"groups": [bank.group_ids[g] for g in combo],
-                                  "params": int(cost[list(combo)].sum()),
-                                  "J": fitter.score(combo), "maximal": combo in maximal})
-        table.sort(key=lambda t: (t["J"], t["params"]))
+                    rows.append((combo, {"groups": [bank.group_ids[g] for g in combo],
+                                         "params": int(cost[list(combo)].sum()),
+                                         "J": fitter.score(combo), "maximal": combo in maximal,
+                                         "coefficients": fitter.coefficients(combo),
+                                         "a_sq_norm": fitter.coef_norm(combo)}))
+        # J within TIE_RTOL * J(empty) of a level's first value is a tie: fewer parameters,
+        # then smaller ||a*||^2, then group order (config selection.tie_break)
+        tol = TIE_RTOL * fitter.J_empty
+        rows.sort(key=lambda cr: cr[1]["J"])
+        level, start, levels = -1, None, []
+        for _, row in rows:
+            if start is None or row["J"] > start + tol:
+                level, start = level + 1, row["J"]
+            levels.append(level)
+        order = sorted(range(len(rows)), key=lambda i: (
+            levels[i], rows[i][1]["params"], rows[i][1]["a_sq_norm"], rows[i][0]))
+        table = [rows[i][1] for i in order]
         best = table[0]
         best_max = next(t for t in table if t["maximal"])
         methods = {}
@@ -437,42 +568,48 @@ class ExactEnumerator:
             J = fitter.score([bank.group_ids.index(g) for g in res.group_ids])
             methods[name] = {
                 "groups": res.group_ids, "J": J,
-                "rank_all": 1 + sum(t["J"] < J for t in table),
-                "rank_maximal": 1 + sum(t["J"] < J for t in table if t["maximal"]),
+                "rank_all": 1 + sum(t["J"] < J - tol for t in table),
+                "rank_maximal": 1 + sum(t["J"] < J - tol for t in table if t["maximal"]),
                 "regret": J - best["J"], "regret_maximal": J - best_max["J"]}
-        return {"budget": int(budget), "J_empty": fitter.J_empty, "n_feasible": len(table),
+        return {"budget": int(budget), "J_empty": fitter.J_empty,
+                "coefficient_upper_bound": fitter.upper_bound, "n_feasible": len(table),
                 "n_maximal": len(maximal), "best": best, "best_maximal": best_max,
                 "methods": methods, "table": table}
 
 
 def run_fa_selectors(bank, sel_cfg, budget) -> tuple[JointResidualFitter, dict[str, SelectionResult]]:
-    fitter = JointResidualFitter(bank, sel_cfg["ridge_lambda"], sel_cfg.get("ridge_lambda_mode", "relative"))
-    results = {
-        "FA-JOINT": GreedyForwardSelector(fitter, sel_cfg["stop_policy"]).select(bank, budget),
-        "FA-Independent": IndependentSelector(fitter, sel_cfg["stop_policy"],
-                                              sel_cfg.get("infeasible_policy", "skip")).select(bank, budget),
-    }
+    """sel_cfg: config selection; a missing coefficient_upper_bound means 1 (as run) and a
+    missing prune_zero_coefficients means FA-JOINT-prune is not run."""
+    fitter = JointResidualFitter(bank, sel_cfg["ridge_lambda"], sel_cfg.get("ridge_lambda_mode", "relative"),
+                                 sel_cfg.get("coefficient_upper_bound", 1.0))
+    results = {"FA-JOINT": GreedyForwardSelector(fitter, sel_cfg["stop_policy"]).select(bank, budget)}
+    if sel_cfg.get("prune_zero_coefficients", False):
+        results["FA-JOINT-prune"] = PrunedGreedySelector(fitter, sel_cfg["stop_policy"]).select(bank, budget)
+    results["FA-Independent"] = IndependentSelector(
+        fitter, sel_cfg["stop_policy"], sel_cfg.get("infeasible_policy", "skip")).select(bank, budget)
     return fitter, results
 
 
 def bootstrap(bank: ResponseBank, objective, sel_cfg, budget, n: int, seed: int) -> dict:
     """How often each group set is chosen when the fit-set frames are resampled."""
     rng = np.random.default_rng(seed)
-    counts = {"FA-JOINT": Counter(), "FA-Independent": Counter()}
+    counts: dict[str, Counter] = {}
     for _ in range(n):
         _, results = run_fa_selectors(bank.resample(rng, objective), sel_cfg, budget)
         for name, res in results.items():
-            counts[name][tuple(res.group_ids)] += 1
+            counts.setdefault(name, Counter())[tuple(res.group_ids)] += 1
     return {"resamples": n, "seed": seed, "unit": "fit-set frame", "fit_set": list(bank.fit_set),
             "selections": {name: [{"groups": list(k), "count": c, "fraction": c / n}
                                   for k, c in counter.most_common()]
                            for name, counter in counts.items()}}
 
 
-def bound_hits(coefficients: dict) -> dict:
-    return {"at_0": sum(a <= BOUND_TOL for a in coefficients.values()),
-            "at_1": sum(a >= 1 - BOUND_TOL for a in coefficients.values()),
-            "n": len(coefficients)}
+def bound_hits(coefficients: dict, upper: float | None = 1.0) -> dict:
+    """How many a* sit on 0 or on the upper bound (None = no upper bound)."""
+    a = list(coefficients.values())
+    at_upper = 0 if upper is None else sum(x >= upper * (1 - BOUND_TOL) for x in a)
+    return {"at_0": sum(x <= BOUND_TOL for x in a), "at_upper": at_upper, "upper": upper,
+            "n": len(a), "max_a": max(a, default=None)}
 
 
 def main(argv=None) -> None:
@@ -497,6 +634,12 @@ def main(argv=None) -> None:
     seeds = [int(s) for s in cfg["probe"]["seeds"]]
     fit_sets = [tuple(f) for f in sel["fit_sets"]]
     groups = list(cfg["adapters"]["groups"])
+    if tuple(sel.get("tie_break", TIE_BREAK)) != TIE_BREAK:
+        raise ValueError(f"selection.tie_break must be {list(TIE_BREAK)} (implemented order)")
+    coefficient_upper_bound(sel.get("coefficient_upper_bound", 1.0))
+    bound_variants = list(sel.get("coefficient_upper_bound_sensitivity") or [])
+    for ub in bound_variants:
+        coefficient_upper_bound(ub)
     objective, _ = objective_from_config(cfg["objective"])
     datasets = load_datasets(sorted({n for f in fit_sets for n in f} | {DEV_SUBSET}))
 
@@ -504,23 +647,38 @@ def main(argv=None) -> None:
     if out.exists():
         raise FileExistsError(f"{out} exists; selections are never overwritten")
 
+    banks = {}
+
+    def bank_for(seed, fs):
+        if (seed, fs) not in banks:
+            banks[seed, fs] = ResponseBank.load(args.probes, objective, seed, fs, datasets, groups)
+        return banks[seed, fs]
+
+    manifest = None
+    if args.random_manifest:
+        manifest = json.loads(args.random_manifest.read_text())
+        if manifest["mask_sampling_seed"] != sel["random_mask_seed"] or \
+                len(manifest["runs"]) != sel["n_random_masks"]:
+            raise ValueError("Random mask manifest does not match the config")
+
+    def add_random(results, fitter, bank):
+        if manifest is None:
+            return
+        for i in range(len(manifest["runs"])):
+            sampler = RandomMaskSampler(manifest, i, fitter)
+            results[sampler.name] = sampler.select(bank, budget)
+
     # --- the reported selections: probe seed seeds[0], fit set fit_sets[0] -------------
-    bank = ResponseBank.load(args.probes, objective, seeds[0], fit_sets[0], datasets, groups)
+    bank = bank_for(seeds[0], fit_sets[0])
+    if manifest:
+        RandomMaskSampler.verify(manifest, groups, bank.cost, budget)
     out.mkdir(parents=True)
     fitter, results = run_fa_selectors(bank, sel, budget)
     if args.gradient_scores:
         payload = json.loads(args.gradient_scores.read_text())
         scores = {g: v["score"] for g, v in payload["scores"].items()}
         results["Force-Gradient"] = GradientRankSelector(scores, fitter).select(bank, budget)
-    if args.random_manifest:
-        manifest = json.loads(args.random_manifest.read_text())
-        RandomMaskSampler.verify(manifest, groups, bank.cost, budget)
-        if manifest["mask_sampling_seed"] != sel["random_mask_seed"] or \
-                len(manifest["runs"]) != sel["n_random_masks"]:
-            raise ValueError("Random mask manifest does not match the config")
-        for i in range(len(manifest["runs"])):
-            sampler = RandomMaskSampler(manifest, i, fitter)
-            results[sampler.name] = sampler.select(bank, budget)
+    add_random(results, fitter, bank)
     for name, res in results.items():
         res.to_json(out / f"{name}.json")
     enumeration = ExactEnumerator().run(fitter, bank, budget, results)
@@ -532,8 +690,7 @@ def main(argv=None) -> None:
     variants += [(f"probe_seed_{s}", s, fit_sets[0]) for s in seeds[1:]]
     for label, seed, fs in variants:
         (out / "sensitivity" / label).mkdir(parents=True)
-        _, alt = run_fa_selectors(ResponseBank.load(args.probes, objective, seed, fs, datasets, groups),
-                                  sel, budget)
+        _, alt = run_fa_selectors(bank_for(seed, fs), sel, budget)
         for name, res in alt.items():
             res.to_json(out / "sensitivity" / label / f"{name}.json")
         sensitivity[label] = {name: res.group_ids for name, res in alt.items()}
@@ -541,22 +698,57 @@ def main(argv=None) -> None:
                      int(sel["bootstrap_seed"]))
     (out / "bootstrap.json").write_text(json.dumps(boot, indent=2) + "\n")
 
-    singles = {row["group"]: row["a_single"] for row in results["FA-Independent"].log}
+    # --- reported only: predeclared Eq. 5 upper bounds (never replace the selection) ----
+    def singleton_a(res):
+        return {row["group"]: row["a_single"] for row in res.log}
+
+    bound_sensitivity = {}
+    for ub in bound_variants:
+        label = "upper_bound_" + ("none" if ub is None else f"{float(ub):g}")
+        alt_cfg = {**sel, "coefficient_upper_bound": ub}
+        entry = {"upper_bound": ub}
+        for seed in seeds:
+            sub = label if seed == seeds[0] else f"{label}_probe_seed_{seed}"
+            (out / "sensitivity" / sub).mkdir(parents=True)
+            alt_bank = bank_for(seed, fit_sets[0])
+            alt_fitter, alt = run_fa_selectors(alt_bank, alt_cfg, budget)
+            for name, res in alt.items():
+                res.to_json(out / "sensitivity" / sub / f"{name}.json")
+            picks = {name: res.group_ids for name, res in alt.items()}
+            if seed != seeds[0]:  # stability check: a noise-driven a* moves with the seed
+                entry[f"probe_seed_{seed}"] = {**picks, "singleton_a": singleton_a(alt["FA-Independent"])}
+                continue
+            add_random(alt, alt_fitter, alt_bank)
+            alt_enum = ExactEnumerator().run(alt_fitter, alt_bank, budget, alt)
+            (out / "sensitivity" / sub / "enumeration.json").write_text(json.dumps(alt_enum, indent=2) + "\n")
+            entry.update(picks)
+            entry.update({
+                "singleton_a": singleton_a(alt["FA-Independent"]),
+                "J_selector_dev": {name: m["J"] for name, m in alt_enum["methods"].items()},
+                "rank_maximal": {name: m["rank_maximal"] for name, m in alt_enum["methods"].items()},
+                "best_maximal": alt_enum["best_maximal"]["groups"],
+                "bound_hits": {name: bound_hits(res.coefficients, alt_fitter.upper_bound)
+                               for name, res in alt.items() if name.startswith("FA-")}})
+        bound_sensitivity[label] = entry
+
+    singles = singleton_a(results["FA-Independent"])
     summary = {
         "budget": budget, "probe_seed": seeds[0], "fit_set": list(fit_sets[0]),
         "J_empty": fitter.J_empty, "ridge_lambda_effective": fitter.lam,
+        "coefficient_upper_bound": fitter.upper_bound,
         "methods": {name: {"groups": res.group_ids, "params": res.total_params,
                            "J_selector_dev": res.J_selector_dev,
                            "rank_maximal": enumeration["methods"][name]["rank_maximal"],
-                           "bound_hits": bound_hits(res.coefficients)}
+                           "bound_hits": bound_hits(res.coefficients, fitter.upper_bound)}
                     for name, res in results.items()},
-        "singleton_bound_hits": bound_hits(singles),
+        "singleton_bound_hits": bound_hits(singles, fitter.upper_bound),
         "best_maximal": enumeration["best_maximal"],
         "sensitivity": sensitivity,
+        "upper_bound_sensitivity": bound_sensitivity,
         "bootstrap_fraction_of_reported": {
             name: next((s["fraction"] for s in boot["selections"][name]
                         if s["groups"] == results[name].group_ids), 0.0)
-            for name in ("FA-JOINT", "FA-Independent")},
+            for name in boot["selections"]},
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary["methods"], indent=2))

@@ -82,11 +82,36 @@ selection:
   #   lambda = ridge_lambda * mean_g ||D q_g||^2 over all K groups on the fit set
   ridge_lambda: 1.0e-3
   ridge_lambda_mode: relative
+  # Eq. 5 box 0 <= a <= coefficient_upper_bound; null = no upper bound (a >= 0 only).
+  # The lower bound 0 is fixed on purpose, not a setting: a probe's sign is meaningful (a
+  # gradient step), and without it nearly collinear groups (R_early / R_late responses
+  # correlate 0.95-0.97) get large opposite-sign a that fit noise and flip between seeds.
+  # [run] 1.0: a fit may use at most the whole probe update, never extrapolate it. This is
+  #   the reported selection (seed 41, 2026-12-03). Every singleton a* sat on this bound.
+  coefficient_upper_bound: 1.0
+  # [proposed] Reported only (sensitivity/upper_bound_*); never replaces the selection above.
+  #   Declared 2026-12-03, after the seed-41 bound hits were seen and before any fit with a
+  #   larger bound was run. 10: moderate extrapolation (a slow but well-aimed probe can be
+  #   scaled up, a near-zero one cannot reach the residual); null: no limit. The relative
+  #   ridge still applies; each value is also fitted on probe seed 42 for stability.
+  coefficient_upper_bound_sensitivity: [10.0, null]
   stop_policy: fill_budget      # [proposed] same budget use as Random and Full
   infeasible_policy: skip       # [proposed] a group that no longer fits is skipped and the next
                                 #   one is tried, so every selection is an inclusion-maximal set
-  tie_break: [cost, group_order]  # [proposed] equal gain: smaller cost first, then group order
-  report_bound_hits: true       # [proposed] report how many a* sit at 0 or 1; never re-tune on it
+  # [proposed] gains (or J in the enumeration) equal to 1e-9 relative are ties: smaller cost,
+  #   then smaller ||a*||^2 (extrapolates its probes least, as the ridge prefers), then group
+  #   order. coefficient_norm added 2026-12-03; no tie occurred in the seed-41 selection.
+  tie_break: [cost, coefficient_norm, group_order]
+  report_bound_hits: true       # [proposed] report how many a* sit at 0 or the upper bound;
+                                #   never re-tune the reported selection on it
+  # [proposed] Added 2026-12-03 after the upper-bound sensitivity. Also report FA-JOINT-prune:
+  #   FA-JOINT, then every selected group at a* = 0 (adds nothing given the others; J is the
+  #   same without it) is dropped and never re-added, the freed budget is refilled by the same
+  #   greedy steps, repeated until no a* = 0 is left; the new set is kept only if it LOWERS
+  #   J(selector_dev), else FA-JOINT's (inclusion-maximal) set stands, so pruning never
+  #   leaves budget unused for nothing. FA-JOINT itself is unchanged; FA-Independent (the
+  #   no-interaction control) is never pruned. With the reported bound 1 no a* is 0.
+  prune_zero_coefficients: true
   # Predeclared sensitivity analysis of the Eq. 5 fit set (50 / 100 / 150 frames).
   # The reported selection ALWAYS uses the first entry; the others are only reported.
   fit_sets:

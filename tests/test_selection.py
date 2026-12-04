@@ -4,6 +4,7 @@ Banks are built directly from small arrays; tests/test_probes.py covers loading 
 from a probe directory.
 """
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -12,10 +13,11 @@ import pytest
 pytest.importorskip("scipy")
 
 from src.objective import ROW_E, ROW_F_CU, ROW_F_H, SpeciesBalancedObjective, TargetStack  # noqa: E402
-from src.selection import (ExactEnumerator, GradientRankSelector, GreedyForwardSelector,  # noqa: E402
-                           IndependentSelector, JointResidualFitter, RandomMaskSampler,
-                           ResponseBank, SelectionResult, bootstrap, feasible,
-                           maximal_feasible_sets, run_fa_selectors)
+from src.selection import (TIE_BREAK, ExactEnumerator, GradientRankSelector,  # noqa: E402
+                           GreedyForwardSelector, IndependentSelector, JointResidualFitter,
+                           PrunedGreedySelector, RandomMaskSampler, ResponseBank,
+                           SelectionResult, bootstrap,
+                           bound_hits, feasible, maximal_feasible_sets, run_fa_selectors)
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = ["R_early", "R_late", "S_early", "S_late", "A_early", "A_late"]  # config order
@@ -60,6 +62,135 @@ def test_coefficients_respect_bounds():
     assert opposite.score({0}) == pytest.approx(opposite.score(()))
     inside = JointResidualFitter(bank_from([0.3, 0.0], [[1.0], [0.0]], [1]), 0.0, "absolute")
     assert inside.fit({0}) == pytest.approx([0.3])
+
+
+def test_upper_bound_is_configurable():
+    bank = bank_from([10.0, 0.0], [[1.0], [0.0]], [1])
+    assert JointResidualFitter(bank, 0.0, "absolute", upper_bound=5).fit({0}) == pytest.approx([5.0])
+    assert JointResidualFitter(bank, 0.0, "absolute", upper_bound=None).fit({0}) == pytest.approx([10.0])
+    assert JointResidualFitter(bank, 0.0, "absolute", upper_bound=None).upper_bound is None
+    opposite = JointResidualFitter(bank_from([-1.0, 0.0], [[1.0], [0.0]], [1]), 0.0, "absolute", None)
+    assert opposite.fit({0}) == pytest.approx([0.0])  # the lower bound 0 stays
+    with pytest.raises(ValueError, match="positive or null"):
+        JointResidualFitter(bank, 0.0, "absolute", upper_bound=0)
+
+
+def test_toy_example_without_upper_bound():
+    # Each probe may now be scaled up until it closes its own residual direction.
+    fitter = JointResidualFitter(toy_bank(), 0.0, mode="absolute", upper_bound=None)
+    expected = {(0,): 0.25, (1,): 0.25, (2,): 1.0, (0, 1): 0.25, (0, 2): 0.0, (1, 2): 0.0}
+    for S, J in expected.items():
+        assert fitter.score(S) == pytest.approx(J, abs=1e-12), S
+    assert fitter.fit({0}) == pytest.approx([1 / 0.9]) and fitter.fit({1}) == pytest.approx([1 / 0.7])
+    assert fitter.coef_norm({0, 2}) == pytest.approx((1 / 0.9) ** 2 + 1.25 ** 2)
+
+
+def test_ties_go_to_the_smaller_coefficient_norm_not_group_order():
+    # "weak" points like "strong" but its probe moved less. Without an upper bound both
+    # reach J = 0.25 alone (a = 1/0.7 vs 1/0.9) and both give J = 0 with "cu"; the tie
+    # goes to the choice that extrapolates less, although "weak" comes first in order.
+    bank = bank_from([1.0, 0.5], [[0.7, 0.9, 0.0], [0.0, 0.0, 0.4]], [1, 1, 1],
+                     groups=["weak", "strong", "cu"])
+    fitter = JointResidualFitter(bank, 0.0, "absolute", upper_bound=None)
+    joint = GreedyForwardSelector(fitter).select(bank, budget=2)
+    assert joint.group_ids == ["strong", "cu"]
+    assert joint.log[0]["chosen"] == "strong" and set(joint.log[0]["tied"]) == {"weak", "strong"}
+    independent = IndependentSelector(fitter).select(bank, budget=2)
+    assert [row["group"] for row in independent.log] == ["strong", "weak", "cu"]
+    assert independent.log[0]["tied"] == ["weak", "strong"]
+    table = ExactEnumerator().run(fitter, bank, 2, {"FA-JOINT": joint})
+    assert [t["groups"] for t in table["table"][:2]] == [["strong", "cu"], ["weak", "cu"]]
+    assert table["best"]["groups"] == ["strong", "cu"] and table["methods"]["FA-JOINT"]["rank_all"] == 1
+    # With the bound at 1 the weaker probe simply scores worse: nothing is tied.
+    bounded = JointResidualFitter(bank, 0.0, "absolute")
+    assert "tied" not in GreedyForwardSelector(bounded).select(bank, budget=2).log[0]
+
+
+def test_upper_bound_or_relative_ridge_contains_a_near_zero_probe():
+    # g4 barely moved (90x less than g1) but points between H and Cu. With no upper bound
+    # and no ridge it is scaled ~106x and beats every real group; a bound of 10 or the
+    # relative ridge keeps it out.
+    bank = bank_from([1.0, 0.5], [[0.9, 0.7, 0.0, 0.01], [0.0, 0.0, 0.4, 0.002]], [1, 1, 1, 1])
+    free = JointResidualFitter(bank, 0.0, "absolute", upper_bound=None)
+    assert free.fit({3}) == pytest.approx([0.011 / 0.000104])
+    assert free.score({3}) < free.score({0})
+    assert "g4" in GreedyForwardSelector(free).select(bank, 2).group_ids
+    for fitter in (JointResidualFitter(bank, 0.0, "absolute", upper_bound=10),
+                   JointResidualFitter(bank, 1e-3, "relative", upper_bound=None)):
+        assert GreedyForwardSelector(fitter).select(bank, 2).group_ids == ["g1", "g3"]
+        assert IndependentSelector(fitter).select(bank, 2).group_ids == ["g1", "g2"]
+
+
+def prune_bank(w_dev=0.3):
+    # rows (H, Cu, third component); r = (1, 1, 0.3). X fixes H and Cu at once but pushes the
+    # third component the wrong way; Y and Z each fix one of H / Cu cleanly; W fixes the third
+    # component but is expensive. Costs X, Y, Z = 1, W = 5, budget 7. w_dev is W's response
+    # on selector_dev (the fit set always sees 0.3).
+    r = np.array([1.0, 1.0, 0.3])
+    Q = np.array([[1.0, 1.0, 0.0, 0.0], [1.0, 0.0, 1.0, 0.0], [-0.6, 0.0, 0.0, 0.3]])
+    Q_dev = Q.copy()
+    Q_dev[2, 3] = w_dev
+    return ResponseBank(["X", "Y", "Z", "W"], np.array([1, 1, 1, 5]), r, r.copy(), Q, Q_dev,
+                        np.ones(3), np.ones(3))
+
+
+def test_prune_replaces_a_group_that_ends_at_zero():
+    bank = prune_bank()
+    fitter = JointResidualFitter(bank, 0.0, "absolute")
+    joint = GreedyForwardSelector(fitter).select(bank, budget=7)
+    # X is the best single group, so greedy takes it first; once Y and Z are in, X can only
+    # hurt the third component, so a*_X = 0 and W no longer fits the remaining budget
+    assert joint.group_ids == ["X", "Y", "Z"] and joint.coefficients["X"] == pytest.approx(0.0)
+    assert joint.J_selector_dev == pytest.approx(0.09)
+    pruned = PrunedGreedySelector(fitter).select(bank, budget=7)
+    assert pruned.method == "FA-JOINT-prune"
+    assert pruned.group_ids == ["Y", "Z", "W"] and pruned.J_selector_dev == pytest.approx(0.0, abs=1e-12)
+    events = [e for e in pruned.log if "pruned" in e]
+    assert events == [{"pruned": ["X"], "J_after": pytest.approx(0.09)}]  # dropping X costs nothing
+    assert pruned.log[-1]["kept"] == "J lowered" and pruned.log[-1]["unused_budget"] == 0
+    assert pruned.total_params == 7 and joint.total_params == 3
+
+
+def test_prune_keeps_the_full_set_when_nothing_better_can_be_refilled():
+    # Budget 3: after dropping X (a* = 0) only X itself would fit the freed slot, and X never
+    # comes back. {Y, Z} has the same J but leaves budget unused, so FA-JOINT's set stands.
+    bank = prune_bank()
+    fitter = JointResidualFitter(bank, 0.0, "absolute")
+    joint = GreedyForwardSelector(fitter).select(bank, budget=3)
+    pruned = PrunedGreedySelector(fitter).select(bank, budget=3)
+    assert joint.group_ids == pruned.group_ids == ["X", "Y", "Z"] and pruned.total_params == 3
+    assert pruned.log[-1]["reverted"] == "J not lowered"
+    assert pruned.log[-1]["unused_budget_if_kept"] == 1 and pruned.log[-1]["refilled_groups"] == ["Y", "Z"]
+
+
+def test_prune_reverts_when_the_refill_raises_J():
+    # W helps on the fit set but points the wrong way on selector_dev: the refill (forced by
+    # fill_budget) would raise J from 0.09 to 0.36, so FA-JOINT's set is kept.
+    bank = prune_bank(w_dev=-0.3)
+    fitter = JointResidualFitter(bank, 0.0, "absolute")
+    pruned = PrunedGreedySelector(fitter).select(bank, budget=7)
+    assert pruned.group_ids == ["X", "Y", "Z"] == GreedyForwardSelector(fitter).select(bank, 7).group_ids
+    assert pruned.log[-1]["reverted"] == "refill raised J"
+    assert pruned.log[-1]["J_refilled"] == pytest.approx(0.36) and pruned.log[-1]["J_kept"] == pytest.approx(0.09)
+
+
+def test_prune_changes_nothing_without_zero_coefficients():
+    bank = toy_bank()
+    fitter = JointResidualFitter(bank, 0.0, "absolute")
+    pruned = PrunedGreedySelector(fitter).select(bank, budget=2)
+    assert pruned.group_ids == GreedyForwardSelector(fitter).select(bank, 2).group_ids == ["g1", "g3"]
+    assert not any("pruned" in e or "reverted" in e for e in pruned.log)
+    _, results = run_fa_selectors(bank, {"ridge_lambda": 0.0, "ridge_lambda_mode": "absolute",
+                                         "stop_policy": "fill_budget"}, 2)
+    assert "FA-JOINT-prune" not in results  # only when the config asks for it
+
+
+def test_bound_hits_use_the_configured_bound():
+    assert bound_hits({"a": 1.0, "b": 0.0, "c": 0.5}) == {"at_0": 1, "at_upper": 1, "upper": 1.0,
+                                                         "n": 3, "max_a": 1.0}
+    assert bound_hits({"a": 10.0, "b": 3.0}, 10.0)["at_upper"] == 1
+    assert bound_hits({"a": 106.0}, None) == {"at_0": 0, "at_upper": 0, "upper": None,
+                                              "n": 1, "max_a": 106.0}
 
 
 def test_collinear_columns_are_stable():
@@ -127,6 +258,11 @@ def test_independent_skips_a_group_that_no_longer_fits():
 
         def coefficients(self, S):
             return {GROUPS[g]: 1.0 for g in S}
+
+        def coef_norm(self, S):
+            return float(len(list(S)))
+
+        upper_bound = 1.0
 
     bank = bank_from(np.zeros(2), np.zeros((2, 6)), COSTS, groups=GROUPS)
     res = IndependentSelector(Scores()).select(bank, BUDGET)
@@ -201,6 +337,8 @@ def test_bootstrap_resamples_whole_frames_and_is_reproducible():
     a = bootstrap(bank, objective, cfg, 2, 20, seed=3)
     b = bootstrap(bank, objective, cfg, 2, 20, seed=3)
     assert a == b and sum(s["count"] for s in a["selections"]["FA-JOINT"]) == 20
+    pruned = bootstrap(bank, objective, {**cfg, "prune_zero_coefficients": True}, 2, 5, seed=3)
+    assert set(pruned["selections"]) == {"FA-JOINT", "FA-JOINT-prune", "FA-Independent"}
 
 
 def test_selection_result_round_trip_and_no_overwrite(tmp_path):
@@ -213,6 +351,20 @@ def test_selection_result_round_trip_and_no_overwrite(tmp_path):
         results["FA-Independent"].to_json(path)
 
 
+def test_selection_result_records_the_bound(tmp_path):
+    _, results = run_fa_selectors(toy_bank(), {"ridge_lambda": 0.0, "ridge_lambda_mode": "absolute",
+                                               "stop_policy": "fill_budget",
+                                               "coefficient_upper_bound": None}, 2)
+    res = results["FA-JOINT"]
+    assert res.coefficient_upper_bound is None  # JSON null, not Infinity
+    res.to_json(tmp_path / "free.json")
+    assert SelectionResult.from_json(tmp_path / "free.json") == res
+    # files written before the bound was configurable were fitted with a <= 1
+    old = {k: v for k, v in asdict(res).items() if k != "coefficient_upper_bound"}
+    (tmp_path / "old.json").write_text(json.dumps(old))
+    assert SelectionResult.from_json(tmp_path / "old.json").coefficient_upper_bound == 1.0
+
+
 def test_config_selection_section_is_usable():
     import yaml
 
@@ -220,5 +372,8 @@ def test_config_selection_section_is_usable():
     sel = cfg["selection"]
     assert list(cfg["adapters"]["groups"]) == GROUPS
     assert sel["parameter_budget"] == BUDGET and sel["fit_sets"][0] == ["probe_pool"]
-    _, results = run_fa_selectors(toy_bank(), sel, 2)  # every key the selectors read exists
-    assert set(results) == {"FA-JOINT", "FA-Independent"}
+    assert sel["coefficient_upper_bound"] == 1.0  # the reported selection, as run
+    assert sel["coefficient_upper_bound_sensitivity"] == [10.0, None]
+    assert tuple(sel["tie_break"]) == TIE_BREAK and sel["prune_zero_coefficients"] is True
+    fitter, results = run_fa_selectors(toy_bank(), sel, 2)  # every key the selectors read exists
+    assert set(results) == {"FA-JOINT", "FA-JOINT-prune", "FA-Independent"} and fitter.upper == 1.0
