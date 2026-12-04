@@ -1,0 +1,16 @@
+{
+  "group_id": "R9",
+  "seed": 41,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 7936,
+  "max_relative_update": 0.014972122386097908,
+  "mean_train_loss": 0.2565863654021305,
+  "train_seconds": 183.53546493400063,
+  "wall_seconds": 229.40359829299996,
+  "peak_gpu_bytes": 13338223616,
+  "path": "R9_seed41/response.npz",
+  "adapter_path": "R9_seed41/train/final_adapters.pt"
+}

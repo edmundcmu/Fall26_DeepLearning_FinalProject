@@ -1,0 +1,16 @@
+{
+  "group_id": "R5",
+  "seed": 41,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 7936,
+  "max_relative_update": 0.039302654564380646,
+  "mean_train_loss": 0.32384931785324844,
+  "train_seconds": 183.2868761310001,
+  "wall_seconds": 228.98585444399941,
+  "peak_gpu_bytes": 13289594368,
+  "path": "R5_seed41/response.npz",
+  "adapter_path": "R5_seed41/train/final_adapters.pt"
+}

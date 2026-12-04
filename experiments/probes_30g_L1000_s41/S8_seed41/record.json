@@ -1,0 +1,16 @@
+{
+  "group_id": "S8",
+  "seed": 41,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 19968,
+  "max_relative_update": 0.015421519987285137,
+  "mean_train_loss": 0.3015468676901412,
+  "train_seconds": 185.16835866600013,
+  "wall_seconds": 231.46776175700052,
+  "peak_gpu_bytes": 13519901184,
+  "path": "S8_seed41/response.npz",
+  "adapter_path": "S8_seed41/train/final_adapters.pt"
+}

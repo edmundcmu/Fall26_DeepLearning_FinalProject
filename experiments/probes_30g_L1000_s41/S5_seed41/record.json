@@ -1,0 +1,16 @@
+{
+  "group_id": "S5",
+  "seed": 41,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 19968,
+  "max_relative_update": 0.016311809420585632,
+  "mean_train_loss": 0.30061926211553364,
+  "train_seconds": 184.27848600500056,
+  "wall_seconds": 230.6467420400004,
+  "peak_gpu_bytes": 13423604736,
+  "path": "S5_seed41/response.npz",
+  "adapter_path": "S5_seed41/train/final_adapters.pt"
+}

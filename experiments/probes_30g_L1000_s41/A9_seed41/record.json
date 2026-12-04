@@ -1,0 +1,16 @@
+{
+  "group_id": "A9",
+  "seed": 41,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 6400,
+  "max_relative_update": 0.02632557414472103,
+  "mean_train_loss": 0.6074616837658953,
+  "train_seconds": 184.6740108970007,
+  "wall_seconds": 230.93924401500044,
+  "peak_gpu_bytes": 13290562560,
+  "path": "A9_seed41/response.npz",
+  "adapter_path": "A9_seed41/train/final_adapters.pt"
+}

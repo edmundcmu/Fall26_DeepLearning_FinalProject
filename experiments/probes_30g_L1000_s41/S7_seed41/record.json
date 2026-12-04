@@ -1,0 +1,16 @@
+{
+  "group_id": "S7",
+  "seed": 41,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 19968,
+  "max_relative_update": 0.022870272397994995,
+  "mean_train_loss": 0.31122437543674375,
+  "train_seconds": 184.97127256400017,
+  "wall_seconds": 231.2692403329993,
+  "peak_gpu_bytes": 13487346176,
+  "path": "S7_seed41/response.npz",
+  "adapter_path": "S7_seed41/train/final_adapters.pt"
+}
