@@ -1,0 +1,68 @@
+[
+  {
+    "method": "U0",
+    "family": "U0",
+    "parameters": 0,
+    "normalized_objective": 0.8801104581598265,
+    "aligned_energy_mae": 0.5266099936994144,
+    "raw_energy_mae": 1.3993896658302387,
+    "H_force_mae": 0.03718708150991344,
+    "Cu_force_mae": 0.01953753859884358,
+    "best_step": ""
+  },
+  {
+    "method": "Random_01",
+    "family": "Random",
+    "parameters": 169984,
+    "normalized_objective": 0.027936869046580454,
+    "aligned_energy_mae": 0.1134143001827247,
+    "raw_energy_mae": 1.5115628145582223,
+    "H_force_mae": 0.008311172238103586,
+    "Cu_force_mae": 0.00413806621856746,
+    "best_step": 27000
+  },
+  {
+    "method": "Random_02",
+    "family": "Random",
+    "parameters": 165888,
+    "normalized_objective": 0.02386279989564185,
+    "aligned_energy_mae": 0.09019009271795017,
+    "raw_energy_mae": 1.5252592300427912,
+    "H_force_mae": 0.00875288662492916,
+    "Cu_force_mae": 0.004324790802559208,
+    "best_step": 22500
+  },
+  {
+    "method": "Random_03",
+    "family": "Random",
+    "parameters": 166656,
+    "normalized_objective": 0.024714974957866436,
+    "aligned_energy_mae": 0.09853414709859548,
+    "raw_energy_mae": 1.5192500792736292,
+    "H_force_mae": 0.008615507751262888,
+    "Cu_force_mae": 0.004227437012749894,
+    "best_step": 27000
+  },
+  {
+    "method": "RandomFill_01",
+    "family": "RandomFill",
+    "parameters": 165888,
+    "normalized_objective": 0.021238015148068185,
+    "aligned_energy_mae": 0.08425673287759214,
+    "raw_energy_mae": 1.5305673725455542,
+    "H_force_mae": 0.008885672031452721,
+    "Cu_force_mae": 0.004040518438629121,
+    "best_step": 27000
+  },
+  {
+    "method": "RandomFill_02",
+    "family": "RandomFill",
+    "parameters": 171520,
+    "normalized_objective": 0.024210151796978302,
+    "aligned_energy_mae": 0.09194255848705224,
+    "raw_energy_mae": 1.523407306772324,
+    "H_force_mae": 0.008175591783284055,
+    "Cu_force_mae": 0.004480426541305032,
+    "best_step": 22500
+  }
+]
