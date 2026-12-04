@@ -7,6 +7,10 @@ No model is loaded. Never reads checkpoint-validation or test labels.
     python -m src.selection --probes runs/probes --out runs/selection
         [--gradient-scores runs/probes/force_gradient.json]
         [--random-manifest RandomLoRA/full_2250_five_masks/mask_manifest.json]
+        [--seeds 41] [--config configs/adapter_selection_30groups.yaml]
+
+With more than ENUMERATION_MAX_GROUPS groups (the 30-group config) the exact enumeration,
+ranks among maximal sets and the maximal_uniform Random masks are unavailable.
 
 Notation (IDL §4.2): r = DFT label - aligned U0 prediction (one row per energy and per
 force component), q_g = response of group g's probe, D = diag(d) the Eq. 2 row weights,
@@ -45,6 +49,26 @@ DEV_SUBSET = "selector_dev"
 BOUND_TOL = 1e-9  # a* this close (relative) to 0 or the upper bound counts as sitting on it
 TIE_RTOL = 1e-9   # values this close (relative to their scale) are equal: rounding, not data
 TIE_BREAK = ("cost", "coefficient_norm", "group_order")  # must match config selection.tie_break
+ENUMERATION_MAX_GROUPS = 16  # 2^K subsets: exact enumeration / maximal-set listing only up to here
+RANDOM_MASK_METHODS = ("maximal_uniform", "random_order_fill")  # config selection.random_mask_method
+
+
+def resolve_probe_seeds(config_seeds, requested=None) -> list[int]:
+    """Probe seeds a selection run uses: config probe.seeds, or the subset given by --seeds.
+
+    The reported selection always uses config probe.seeds[0], so a subset must contain it;
+    the others (stability checks) can be left out while their probes are still running.
+    """
+    config_seeds = [int(s) for s in config_seeds]
+    if not requested:
+        return config_seeds
+    requested = {int(s) for s in requested}
+    unknown = sorted(requested - set(config_seeds))
+    if unknown:
+        raise ValueError(f"--seeds {unknown} are not in config probe.seeds {config_seeds}")
+    if config_seeds[0] not in requested:
+        raise ValueError(f"--seeds must include the reported probe seed {config_seeds[0]}")
+    return [s for s in config_seeds if s in requested]
 
 
 def coefficient_upper_bound(value) -> float:
@@ -464,9 +488,12 @@ def maximal_feasible_sets(cost: np.ndarray, budget: int) -> list[tuple[int, ...]
     """Every inclusion-maximal group set within the budget (no further group fits).
 
     Order: subset size, then itertools.combinations over the fixed group order; the
-    Random LoRA suite indexed its candidate population this way.
+    Random LoRA suite indexed its candidate population this way. Lists all 2^K subsets, so
+    it refuses K > ENUMERATION_MAX_GROUPS.
     """
     cost, K, out = np.asarray(cost), len(cost), []
+    if K > ENUMERATION_MAX_GROUPS:
+        raise ValueError(f"{K} groups: too many to list every subset (max {ENUMERATION_MAX_GROUPS})")
     for size in range(1, K + 1):
         for combo in itertools.combinations(range(K), size):
             total = int(cost[list(combo)].sum())
@@ -482,27 +509,61 @@ class RandomMaskSampler(Selector):
     name = "Random"
 
     @staticmethod
-    def predeclare(group_ids, cost, budget, seed, n_masks, path=None) -> dict:
-        """random.Random(seed).sample of n_masks distinct sets from maximal_feasible_sets.
+    def predeclare(group_ids, cost, budget, seed, n_masks, path=None,
+                   method: str = "maximal_uniform") -> dict:
+        """n_masks distinct inclusion-maximal masks (config selection.random_mask_method).
 
-        This reproduces RandomLoRA/full_2250_five_masks/mask_manifest.json (seed 20261202,
-        5 masks). Must run BEFORE any probe response is inspected; refuses to overwrite.
+        maximal_uniform: random.Random(seed).sample from maximal_feasible_sets, uniform over
+          the maximal sets; reproduces RandomLoRA/full_2250_five_masks/mask_manifest.json
+          (seed 20261202, 5 masks). Needs K <= ENUMERATION_MAX_GROUPS.
+        random_order_fill: for many groups. Each mask visits the groups in a
+          random.Random(seed) order and adds every group that still fits, which ends in a
+          maximal set; repeats are redrawn. Not uniform over maximal sets (a set reachable
+          by more orders is likelier).
+        Must run BEFORE any probe response is inspected; refuses to overwrite.
         """
+        if method not in RANDOM_MASK_METHODS:
+            raise ValueError(f"random_mask_method must be one of {RANDOM_MASK_METHODS}")
         cost = np.asarray(cost)
-        population = maximal_feasible_sets(cost, budget)
-        picks = random.Random(seed).sample(range(len(population)), n_masks)
+        if method == "maximal_uniform":
+            population = maximal_feasible_sets(cost, budget)
+            picks = random.Random(seed).sample(range(len(population)), n_masks)
+            masks = [(k, population[k]) for k in picks]
+            algorithm = ("Python random.Random(seed).sample of indices without replacement "
+                         "from enumerated inclusion-maximal feasible subsets")
+            ordering = "fixed group order, then subset size, then itertools.combinations order"
+            count = len(population)
+        else:
+            rng, masks, seen = random.Random(seed), [], set()
+            for _ in range(1000 * n_masks):
+                if len(masks) == n_masks:
+                    break
+                chosen, used = [], 0
+                for g in rng.sample(range(len(cost)), len(cost)):
+                    if used + int(cost[g]) <= budget:
+                        chosen.append(g)
+                        used += int(cost[g])
+                combo = tuple(sorted(chosen))
+                if combo not in seen:
+                    seen.add(combo)
+                    masks.append((None, combo))
+            if len(masks) < n_masks:
+                raise ValueError(f"found only {len(masks)} distinct maximal masks")
+            algorithm = ("Python random.Random(seed): per mask, visit the groups in random order "
+                         "and add each one that still fits (inclusion-maximal); repeats redrawn")
+            ordering, count = None, None
         manifest = {
             "mask_sampling_seed": seed,
-            "algorithm": "Python random.Random(seed).sample of indices without replacement "
-                         "from enumerated inclusion-maximal feasible subsets",
-            "ordering": "fixed group order, then subset size, then itertools.combinations order",
+            "method": method,
+            "algorithm": algorithm,
+            "ordering": ordering,
             "group_costs": {g: int(c) for g, c in zip(group_ids, cost)},
             "budget": int(budget),
-            "candidate_count": len(population),
+            "candidate_count": count,
             "runs": [{"name": f"random_{i + 1:02d}", "candidate_index": k,
-                      "groups": [group_ids[g] for g in population[k]],
-                      "trainable_parameters": int(cost[list(population[k])].sum())}
-                     for i, k in enumerate(picks)],
+                      "groups": [group_ids[g] for g in combo],
+                      "trainable_parameters": int(cost[list(combo)].sum())}
+                     for i, (k, combo) in enumerate(masks)],
         }
         if path is not None:
             with Path(path).open("x") as f:
@@ -511,9 +572,11 @@ class RandomMaskSampler(Selector):
 
     @staticmethod
     def verify(manifest: dict, group_ids, cost, budget) -> None:
-        """Refuse a mask manifest that predeclare() does not reproduce exactly."""
+        """Refuse a mask manifest that predeclare() does not reproduce exactly. Manifests
+        without a "method" key (the 6-group Random LoRA suite) are maximal_uniform."""
         again = RandomMaskSampler.predeclare(group_ids, cost, budget,
-                                             manifest["mask_sampling_seed"], len(manifest["runs"]))
+                                             manifest["mask_sampling_seed"], len(manifest["runs"]),
+                                             method=manifest.get("method", "maximal_uniform"))
         for key in ("group_costs", "budget", "candidate_count", "runs"):
             mine = again[key]
             theirs = manifest[key] if key != "runs" else [
@@ -534,11 +597,13 @@ class RandomMaskSampler(Selector):
 
 
 class ExactEnumerator:
-    """Diagnostic only: J(S) for every feasible subset (K <= 8 -> at most 256 sets)."""
+    """Diagnostic only: J(S) for every feasible subset; K <= ENUMERATION_MAX_GROUPS."""
 
     def run(self, fitter: JointResidualFitter, bank: ResponseBank, budget: int,
             results: dict[str, SelectionResult]) -> dict:
         K, cost = len(bank.group_ids), bank.cost
+        if K > ENUMERATION_MAX_GROUPS:
+            raise ValueError(f"{K} groups: too many to enumerate (max {ENUMERATION_MAX_GROUPS})")
         maximal = set(maximal_feasible_sets(cost, budget))
         rows = []  # (combo, row); combos come in group order, the last tie-break
         for size in range(K + 1):
@@ -626,14 +691,20 @@ def main(argv=None) -> None:
     parser.add_argument("--out", type=Path, required=True, help="new directory for the results")
     parser.add_argument("--gradient-scores", type=Path, help="force_gradient.json from probes.py")
     parser.add_argument("--random-manifest", type=Path, help="predeclared Random LoRA masks")
+    parser.add_argument("--seeds", nargs="+", type=int,
+                        help="probe seeds to use (default: probe.seeds); must include probe.seeds[0], "
+                             "e.g. --seeds 41 before the seed-42 probes exist")
     args = parser.parse_args(argv)
 
     cfg = yaml.safe_load(args.config.read_text())
     sel = cfg["selection"]
     budget = int(sel["parameter_budget"])
-    seeds = [int(s) for s in cfg["probe"]["seeds"]]
+    config_seeds = [int(s) for s in cfg["probe"]["seeds"]]
+    seeds = resolve_probe_seeds(config_seeds, args.seeds)
     fit_sets = [tuple(f) for f in sel["fit_sets"]]
     groups = list(cfg["adapters"]["groups"])
+    enumerable = len(groups) <= ENUMERATION_MAX_GROUPS  # else no enumeration.json, no ranks
+    mask_method = sel.get("random_mask_method", "maximal_uniform")
     if tuple(sel.get("tie_break", TIE_BREAK)) != TIE_BREAK:
         raise ValueError(f"selection.tie_break must be {list(TIE_BREAK)} (implemented order)")
     coefficient_upper_bound(sel.get("coefficient_upper_bound", 1.0))
@@ -658,7 +729,8 @@ def main(argv=None) -> None:
     if args.random_manifest:
         manifest = json.loads(args.random_manifest.read_text())
         if manifest["mask_sampling_seed"] != sel["random_mask_seed"] or \
-                len(manifest["runs"]) != sel["n_random_masks"]:
+                len(manifest["runs"]) != sel["n_random_masks"] or \
+                manifest.get("method", "maximal_uniform") != mask_method:
             raise ValueError("Random mask manifest does not match the config")
 
     def add_random(results, fitter, bank):
@@ -681,8 +753,9 @@ def main(argv=None) -> None:
     add_random(results, fitter, bank)
     for name, res in results.items():
         res.to_json(out / f"{name}.json")
-    enumeration = ExactEnumerator().run(fitter, bank, budget, results)
-    (out / "enumeration.json").write_text(json.dumps(enumeration, indent=2) + "\n")
+    enumeration = ExactEnumerator().run(fitter, bank, budget, results) if enumerable else None
+    if enumeration:
+        (out / "enumeration.json").write_text(json.dumps(enumeration, indent=2) + "\n")
 
     # --- reported only: fit-set size, probe seed, bootstrap -----------------------------
     sensitivity = {}
@@ -719,30 +792,34 @@ def main(argv=None) -> None:
                 entry[f"probe_seed_{seed}"] = {**picks, "singleton_a": singleton_a(alt["FA-Independent"])}
                 continue
             add_random(alt, alt_fitter, alt_bank)
-            alt_enum = ExactEnumerator().run(alt_fitter, alt_bank, budget, alt)
-            (out / "sensitivity" / sub / "enumeration.json").write_text(json.dumps(alt_enum, indent=2) + "\n")
             entry.update(picks)
             entry.update({
                 "singleton_a": singleton_a(alt["FA-Independent"]),
-                "J_selector_dev": {name: m["J"] for name, m in alt_enum["methods"].items()},
-                "rank_maximal": {name: m["rank_maximal"] for name, m in alt_enum["methods"].items()},
-                "best_maximal": alt_enum["best_maximal"]["groups"],
+                "J_selector_dev": {name: res.J_selector_dev for name, res in alt.items()},
                 "bound_hits": {name: bound_hits(res.coefficients, alt_fitter.upper_bound)
                                for name, res in alt.items() if name.startswith("FA-")}})
+            if enumerable:
+                alt_enum = ExactEnumerator().run(alt_fitter, alt_bank, budget, alt)
+                (out / "sensitivity" / sub / "enumeration.json").write_text(json.dumps(alt_enum, indent=2) + "\n")
+                entry["rank_maximal"] = {name: m["rank_maximal"] for name, m in alt_enum["methods"].items()}
+                entry["best_maximal"] = alt_enum["best_maximal"]["groups"]
         bound_sensitivity[label] = entry
 
     singles = singleton_a(results["FA-Independent"])
     summary = {
         "budget": budget, "probe_seed": seeds[0], "fit_set": list(fit_sets[0]),
+        "probe_seeds_used": seeds,
+        "probe_seeds_skipped": [s for s in config_seeds if s not in seeds],  # stability not checked
+        "n_groups": len(groups), "enumerated": enumerable,
         "J_empty": fitter.J_empty, "ridge_lambda_effective": fitter.lam,
         "coefficient_upper_bound": fitter.upper_bound,
         "methods": {name: {"groups": res.group_ids, "params": res.total_params,
                            "J_selector_dev": res.J_selector_dev,
-                           "rank_maximal": enumeration["methods"][name]["rank_maximal"],
+                           "rank_maximal": enumeration["methods"][name]["rank_maximal"] if enumeration else None,
                            "bound_hits": bound_hits(res.coefficients, fitter.upper_bound)}
                     for name, res in results.items()},
         "singleton_bound_hits": bound_hits(singles, fitter.upper_bound),
-        "best_maximal": enumeration["best_maximal"],
+        "best_maximal": enumeration["best_maximal"] if enumeration else None,
         "sensitivity": sensitivity,
         "upper_bound_sensitivity": bound_sensitivity,
         "bootstrap_fraction_of_reported": {

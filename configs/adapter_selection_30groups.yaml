@@ -1,0 +1,185 @@
+# 30-GROUP VARIANT of configs/adapter_selection.yaml ([proposed], 2026-12-03).
+# Identical except: adapters.groups (one group per role x block instead of role x
+# early/late; the same sites split five ways), the cost note, and
+# selection.random_mask_method with its note. With 30 groups the exact enumeration and the
+# maximal_uniform Random masks are unavailable (2^30 subsets). Pass it with --config to
+# src.probes, src.selection and src.LoRA; tests keep the shared sections equal to the
+# main config.
+#
+# Locked protocol for FA-JOINT adapter selection (IDL.pdf §3.3, §4).
+# Every value must be agreed by the team and frozen BEFORE any probe response or
+# selection score is inspected; changing a value afterwards invalidates the comparison.
+#
+# Filled 2026-12-02. Tags on each value:
+#   [run]      already used by the full-data Full LoRA / Random LoRA runs
+#              (branches benny/full-lora-2250-12epochs, benny/random-lora-2250-five-masks);
+#              every method must reuse it for a fair comparison
+#   [proposed] not used by any run yet; confirm before the first probe
+# The adapters section differs from the file those runs hashed (sha256 c8dbf4a5...) only in
+# how the same sites are grouped.
+
+data:
+  # Full cell-family split, every unique frame (2250/932/1035). The IDL §3.2 subsample
+  # (500/100/200) is i-x20/uma_cuh_baseline/data/prepared and is a strict subset of it.
+  prepared_dir: i-x20/uma_cuh_baseline/data/prepared_full
+  split_seed: 11785             # selector-dev / checkpoint-val / probe-block sampling (locked)
+  selector_split: configs/selector_split.json   # written once by `python -m src.data`; never overwritten
+  n_selector_dev: 466           # half of the 932 val frames (IDL §3.2 halves the val split)
+  n_checkpoint_val: 466         # the other half
+  n_probe_pool: 50              # IDL §4.1 upper bound (30-50); probes train here; main Eq. 5 fit
+  # SelectorSplit also draws probe_extra_a / probe_extra_b: two more blocks of n_probe_pool
+  # train frames, same (cell family x composition) counts, disjoint. Probes only predict on
+  # them (no training); they feed the predeclared sensitivity fits below. All three blocks
+  # stay in final training.
+
+model:
+  checkpoint: uma-m-1p1         # IDL §5.2
+  checkpoint_sha256: c30034edbf2e127f703f814cacb632661767da99b3e71c5b2ee5290510a52d68  # [run]
+  task: oc20
+  inference_settings: traineval # [run]
+
+objective:                      # IDL Eq. (2)
+  w_energy: 0.10
+  w_force_h: 0.45
+  w_force_cu: 0.45
+  scale_statistic: rms          # [run] RMS of U0 residuals on the 2250 train frames
+  no_h_policy: population_unbiased  # [run] renormalize | skip_term | population_unbiased
+  # [run] One calibration (offsets, sigma_e/h/cu) fitted on all 2250 train frames, shared by
+  # every method, probes and selection included. Copied byte for byte from
+  # FullLoRA_FullData/full_2250_12epochs/artifacts/calibration.json (benny/full-lora-2250-12epochs).
+  calibration: configs/calibration_u0_train.json
+  calibration_sha256: 908cea92780c4a947d5cd774c8155940c78a54b2a0612f337ef997346f93737b
+
+adapters:                       # read by src/LoRA (LoRAConfig.from_yaml)
+  rank: 2                       # IDL §4.1
+  alpha: null                   # scaling = alpha / rank; null keeps IDL Eq. (3): W + B A
+  dropout: 0.0                  # only ever applied at invariant-input sites (radial / scalar MLPs)
+  so3_per_l: true               # proposed: one (A, B) pair per degree l; lock before probes
+  group_ranks: {}               # optional per-group rank override, e.g. to equalize budgets
+                                # MoLE sites get an output-level update shared by all experts.
+  # 30 groups: role x block. R = radial MLP (pair/distance strength), S = SO(2)
+  # convolutions (sigma/pi/delta channel coupling), A = atom-wise update; one group per
+  # block 0-9, so R_b0..R_b4 are exactly the 6-group R_early, R_b5..R_b9 R_late, etc.
+  # Check with `python -m src.LoRA --checkpoint <uma-m-1p1.pt> --config
+  # configs/adapter_selection_30groups.yaml` (sites and parameters per group). Lock before probes.
+  groups:
+    R_b0: ['(^|\.)blocks\.0\.edge_wise\.so2_conv_1\.rad_func\.net\.\d+$']
+    R_b1: ['(^|\.)blocks\.1\.edge_wise\.so2_conv_1\.rad_func\.net\.\d+$']
+    R_b2: ['(^|\.)blocks\.2\.edge_wise\.so2_conv_1\.rad_func\.net\.\d+$']
+    R_b3: ['(^|\.)blocks\.3\.edge_wise\.so2_conv_1\.rad_func\.net\.\d+$']
+    R_b4: ['(^|\.)blocks\.4\.edge_wise\.so2_conv_1\.rad_func\.net\.\d+$']
+    R_b5: ['(^|\.)blocks\.5\.edge_wise\.so2_conv_1\.rad_func\.net\.\d+$']
+    R_b6: ['(^|\.)blocks\.6\.edge_wise\.so2_conv_1\.rad_func\.net\.\d+$']
+    R_b7: ['(^|\.)blocks\.7\.edge_wise\.so2_conv_1\.rad_func\.net\.\d+$']
+    R_b8: ['(^|\.)blocks\.8\.edge_wise\.so2_conv_1\.rad_func\.net\.\d+$']
+    R_b9: ['(^|\.)blocks\.9\.edge_wise\.so2_conv_1\.rad_func\.net\.\d+$']
+    S_b0: ['(^|\.)blocks\.0\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
+    S_b1: ['(^|\.)blocks\.1\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
+    S_b2: ['(^|\.)blocks\.2\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
+    S_b3: ['(^|\.)blocks\.3\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
+    S_b4: ['(^|\.)blocks\.4\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
+    S_b5: ['(^|\.)blocks\.5\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
+    S_b6: ['(^|\.)blocks\.6\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
+    S_b7: ['(^|\.)blocks\.7\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
+    S_b8: ['(^|\.)blocks\.8\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
+    S_b9: ['(^|\.)blocks\.9\.edge_wise\.so2_conv_[12]\.(fc_m0|so2_m_conv\.\d+\.fc)$']
+    A_b0: ['(^|\.)blocks\.0\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+    A_b1: ['(^|\.)blocks\.1\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+    A_b2: ['(^|\.)blocks\.2\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+    A_b3: ['(^|\.)blocks\.3\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+    A_b4: ['(^|\.)blocks\.4\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+    A_b5: ['(^|\.)blocks\.5\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+    A_b6: ['(^|\.)blocks\.6\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+    A_b7: ['(^|\.)blocks\.7\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+    A_b8: ['(^|\.)blocks\.8\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+    A_b9: ['(^|\.)blocks\.9\.atom_wise\.(scalar_mlp\.\d+|so3_linear_[12]|grid_mlp\.\d+)$']
+  # [proposed] cost c_g per group IF every block has the same shapes (verify with the command
+  # above): R_b* 7,936 / S_b* 19,968 / A_b* 6,400, a fifth of the 6-group costs; all 30 = 343,040.
+
+probe:                          # IDL §4.1
+  # [proposed] 2026-12-03: raised from 50. The 50-step probes (seed-41 run, 2026-12-03) left
+  #   every a* on the upper bound; fits without it wanted 12-93x the 50-step update.
+  #   batch 1 x 1000 updates = 20 passes over the 50 probe_pool frames.
+  steps: 1000
+  batch_size: 1                 # [proposed] same as final training
+  frame_order: permutation      # [proposed] default_rng(seed).permutation of probe_pool, reshuffled
+                                #   after every pass (src.train.AdapterTrainer)
+  optimizer: AdamW              # [proposed] same optimizer, lr and decay as final training,
+  lr: 1.0e-4                    #   no schedule, no gradient clipping: a probe is final training
+  weight_decay: 0.001           #   on probe_pool with only this group switched on
+  relative_update_cap: null     # [proposed] no cap (IDL §4.1 kappa: deviation, report it);
+                                #   ||B A||_F / ||W||_F is still logged per group
+  seeds: [41, 42]               # [proposed] seeds[0] gives the reported selection (41 = final
+                                #   training seed); seeds[1] is the stability check, reported only
+  save_adapters: true           # keep each probe's adapter weights: later checks need no retraining
+
+selection:
+  parameter_budget: 171520      # [run] half of all sites (the same sites as the six groups)
+  # [proposed] Eq. 5 ridge, relative to the responses so it has no units:
+  #   lambda = ridge_lambda * mean_g ||D q_g||^2 over all K groups on the fit set
+  ridge_lambda: 1.0e-3
+  ridge_lambda_mode: relative
+  # Eq. 5 box 0 <= a <= coefficient_upper_bound; null = no upper bound (a >= 0 only).
+  # The lower bound 0 is fixed on purpose, not a setting: a probe's sign is meaningful (a
+  # gradient step), and without it nearly collinear groups (R_early / R_late responses
+  # correlate 0.95-0.97) get large opposite-sign a that fit noise and flip between seeds.
+  # [run] 1.0: a fit may use at most the whole probe update, never extrapolate it. This is
+  #   the reported selection (seed 41, 2026-12-03). Every singleton a* sat on this bound.
+  coefficient_upper_bound: 1.0
+  # [proposed] Reported only (sensitivity/upper_bound_*); never replaces the selection above.
+  #   Declared 2026-12-03, after the seed-41 bound hits were seen and before any fit with a
+  #   larger bound was run. 10: moderate extrapolation (a slow but well-aimed probe can be
+  #   scaled up, a near-zero one cannot reach the residual); null: no limit. The relative
+  #   ridge still applies; each value is also fitted on probe seed 42 for stability.
+  coefficient_upper_bound_sensitivity: [10.0, null]
+  stop_policy: fill_budget      # [proposed] same budget use as Random and Full
+  infeasible_policy: skip       # [proposed] a group that no longer fits is skipped and the next
+                                #   one is tried, so every selection is an inclusion-maximal set
+  # [proposed] gains (or J in the enumeration) equal to 1e-9 relative are ties: smaller cost,
+  #   then smaller ||a*||^2 (extrapolates its probes least, as the ridge prefers), then group
+  #   order. coefficient_norm added 2026-12-03; no tie occurred in the seed-41 selection.
+  tie_break: [cost, coefficient_norm, group_order]
+  report_bound_hits: true       # [proposed] report how many a* sit at 0 or the upper bound;
+                                #   never re-tune the reported selection on it
+  # [proposed] Added 2026-12-03 after the upper-bound sensitivity. Also report FA-JOINT-prune:
+  #   FA-JOINT, then every selected group at a* = 0 (adds nothing given the others; J is the
+  #   same without it) is dropped and never re-added, the freed budget is refilled by the same
+  #   greedy steps, repeated until no a* = 0 is left; the new set is kept only if it LOWERS
+  #   J(selector_dev), else FA-JOINT's (inclusion-maximal) set stands, so pruning never
+  #   leaves budget unused for nothing. FA-JOINT itself is unchanged; FA-Independent (the
+  #   no-interaction control) is never pruned. With the reported bound 1 no a* is 0.
+  prune_zero_coefficients: true
+  # Predeclared sensitivity analysis of the Eq. 5 fit set (50 / 100 / 150 frames).
+  # The reported selection ALWAYS uses the first entry; the others are only reported.
+  fit_sets:
+    - [probe_pool]
+    - [probe_pool, probe_extra_a]
+    - [probe_pool, probe_extra_a, probe_extra_b]
+  bootstrap_resamples: 1000     # [proposed] resample probe_pool FRAMES with replacement, refit
+                                #   Eq. 5, rerun the selectors, J(S) on selector_dev; reported only
+  bootstrap_seed: 11785         # [proposed]
+  force_gradient_score: sum_sq_frobenius_dLF_dB   # [proposed] sum over B matrices of ||dL_F/dB||_F^2
+  force_gradient_cost_normalized: true            # [proposed] s_g / c_g, like the FA gains
+  force_gradient_seed: 41       # [proposed] A initialisation for the gradient (B = 0 at reset)
+  # [proposed] Random LoRA with 30 groups: 2^30 subsets cannot be listed, so each of the 5
+  # masks visits the groups in a random.Random(20261202) order and adds every group that still
+  # fits (an inclusion-maximal set); repeats are redrawn. Not uniform over maximal sets.
+  # Predeclare (RandomMaskSampler.predeclare(..., method="random_order_fill")) BEFORE any
+  # 30-group probe response is inspected; these masks need new training runs.
+  random_mask_seed: 20261202
+  n_random_masks: 5
+  random_mask_method: random_order_fill
+
+final_training:                 # [run] every value: Full LoRA 2250 run, reused by Random LoRA
+  max_updates: 27000            # 12 epochs x 2250 frames; IDL §4.3 planned 2000-4000, raised
+                                #   after the Full LoRA plateau check
+  repeat_seeds: [41]            # one seed so far; IDL §4.3 planned three paired repeats, which
+                                #   would need new runs of EVERY method
+  checkpoint_every: 1125        # checkpoint_val objective every half epoch; best step kept
+  optimizer: AdamW
+  lr: 1.0e-4
+  weight_decay: 0.001
+  lr_schedule: constant
+  grad_clip: null
+  batch_size: 1
+  precision: float32

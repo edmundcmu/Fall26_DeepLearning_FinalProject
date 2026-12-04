@@ -13,16 +13,18 @@ import pytest
 pytest.importorskip("scipy")
 
 from src.objective import ROW_E, ROW_F_CU, ROW_F_H, SpeciesBalancedObjective, TargetStack  # noqa: E402
-from src.selection import (TIE_BREAK, ExactEnumerator, GradientRankSelector,  # noqa: E402
-                           GreedyForwardSelector, IndependentSelector, JointResidualFitter,
-                           PrunedGreedySelector, RandomMaskSampler, ResponseBank,
-                           SelectionResult, bootstrap,
-                           bound_hits, feasible, maximal_feasible_sets, run_fa_selectors)
+from src.selection import (ENUMERATION_MAX_GROUPS, TIE_BREAK, ExactEnumerator,  # noqa: E402
+                           GradientRankSelector, GreedyForwardSelector, IndependentSelector,
+                           JointResidualFitter, PrunedGreedySelector, RandomMaskSampler,
+                           ResponseBank, SelectionResult, bootstrap, bound_hits, feasible,
+                           maximal_feasible_sets, resolve_probe_seeds, run_fa_selectors)
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = ["R_early", "R_late", "S_early", "S_late", "A_early", "A_late"]  # config order
 COSTS = np.array([39680, 39680, 99840, 99840, 32000, 32000])             # Random LoRA suite
 BUDGET = 171520
+GROUPS30 = [f"{role}_b{b}" for role in "RSA" for b in range(10)]       # adapter_selection_30groups.yaml
+COSTS30 = np.array([7936] * 10 + [19968] * 10 + [6400] * 10)           # a fifth of COSTS per block
 
 
 def bank_from(r, Q, cost, d=None, groups=None):
@@ -292,6 +294,45 @@ def test_random_masks_reproduce_the_predeclared_suite(tmp_path):
     assert RandomMaskSampler(manifest, 1).select(bank, BUDGET).group_ids == ["S_late", "A_early", "A_late"]
 
 
+def test_random_order_fill_draws_maximal_masks_for_many_groups(tmp_path):
+    assert COSTS30.sum() == 2 * BUDGET
+    with pytest.raises(ValueError, match="too many"):
+        maximal_feasible_sets(COSTS30, BUDGET)  # 2^30 subsets: maximal_uniform is unavailable
+    manifest = RandomMaskSampler.predeclare(GROUPS30, COSTS30, BUDGET, 20261202, 5,
+                                            tmp_path / "m30.json", method="random_order_fill")
+    assert manifest["method"] == "random_order_fill" and manifest["candidate_count"] is None
+    assert len({tuple(run["groups"]) for run in manifest["runs"]}) == 5
+    for run in manifest["runs"]:
+        idx = [GROUPS30.index(g) for g in run["groups"]]
+        used = int(COSTS30[idx].sum())
+        assert used == run["trainable_parameters"] <= BUDGET
+        assert all(used + COSTS30[g] > BUDGET for g in range(30) if g not in idx)  # inclusion-maximal
+        assert idx == sorted(idx)  # listed in config order
+    RandomMaskSampler.verify(manifest, GROUPS30, COSTS30, BUDGET)  # reproducible from the seed
+    with pytest.raises(ValueError, match="random_mask_method"):
+        RandomMaskSampler.predeclare(GROUPS, COSTS, BUDGET, 1, 1, method="bogus")
+
+
+def test_enumeration_refuses_too_many_groups_but_greedy_still_runs():
+    K = ENUMERATION_MAX_GROUPS + 1
+    bank = bank_from(np.linspace(1.0, 2.0, 3), np.random.default_rng(0).normal(size=(3, K)),
+                     np.ones(K, dtype=int))
+    fitter = JointResidualFitter(bank, 1e-3)
+    with pytest.raises(ValueError, match="too many"):
+        ExactEnumerator().run(fitter, bank, 4, {})
+    assert len(GreedyForwardSelector(fitter).select(bank, 4).group_ids) == 4
+
+
+def test_resolve_probe_seeds():
+    assert resolve_probe_seeds([41, 42]) == [41, 42]
+    assert resolve_probe_seeds([41, 42], [41]) == [41]          # seed-42 probes not run yet
+    assert resolve_probe_seeds([41, 42], [42, 41]) == [41, 42]  # config order: reported seed first
+    with pytest.raises(ValueError, match="reported probe seed 41"):
+        resolve_probe_seeds([41, 42], [42])
+    with pytest.raises(ValueError, match="not in config"):
+        resolve_probe_seeds([41, 42], [41, 7])
+
+
 def test_project_budget_admits_one_s_group():
     for S in maximal_feasible_sets(COSTS, BUDGET):
         assert sum(GROUPS[g].startswith("S") for g in S) <= 1
@@ -377,3 +418,25 @@ def test_config_selection_section_is_usable():
     assert tuple(sel["tie_break"]) == TIE_BREAK and sel["prune_zero_coefficients"] is True
     fitter, results = run_fa_selectors(toy_bank(), sel, 2)  # every key the selectors read exists
     assert set(results) == {"FA-JOINT", "FA-JOINT-prune", "FA-Independent"} and fitter.upper == 1.0
+    assert sel["random_mask_method"] == "maximal_uniform"
+
+
+def test_30_group_config_matches_the_main_config():
+    import yaml
+
+    main = yaml.safe_load((ROOT / "configs/adapter_selection.yaml").read_text())
+    alt = yaml.safe_load((ROOT / "configs/adapter_selection_30groups.yaml").read_text())
+    assert set(alt) == set(main)
+    for key in main:
+        if key not in ("adapters", "selection"):
+            assert alt[key] == main[key], key
+    drop = lambda d, k: {kk: v for kk, v in d.items() if kk != k}  # noqa: E731
+    assert drop(alt["adapters"], "groups") == drop(main["adapters"], "groups")
+    assert drop(alt["selection"], "random_mask_method") == drop(main["selection"], "random_mask_method")
+    assert alt["selection"]["random_mask_method"] == "random_order_fill"
+    assert list(alt["adapters"]["groups"]) == GROUPS30
+    for old, patterns in main["adapters"]["groups"].items():  # R_early = R_b0..R_b4, block by block
+        role, half = old.split("_")
+        span, blocks = ("[0-4]", range(5)) if half == "early" else ("[5-9]", range(5, 10))
+        for b in blocks:
+            assert alt["adapters"]["groups"][f"{role}_b{b}"] == [p.replace(span, str(b)) for p in patterns]

@@ -64,12 +64,16 @@ adapters:                       # read by src/LoRA (LoRAConfig.from_yaml)
   # R_* 39,680 / S_* 99,840 / A_* 32,000; all six groups = 343,040.
 
 probe:                          # IDL §4.1
-  steps: 50                     # [proposed] batch 1 x 50 updates = exactly one pass over probe_pool
+  # [proposed] 2026-12-03: raised from 50. The 50-step probes (seed-41 run, 2026-12-03) left
+  #   every a* on the upper bound; fits without it wanted 12-93x the 50-step update.
+  #   batch 1 x 1000 updates = 20 passes over the 50 probe_pool frames.
+  steps: 1000
   batch_size: 1                 # [proposed] same as final training
-  frame_order: permutation      # [proposed] default_rng(seed).permutation of probe_pool, no repeats
+  frame_order: permutation      # [proposed] default_rng(seed).permutation of probe_pool, reshuffled
+                                #   after every pass (src.train.AdapterTrainer)
   optimizer: AdamW              # [proposed] same optimizer, lr and decay as final training,
-  lr: 1.0e-4                    #   no schedule, no gradient clipping: a probe is the first 50
-  weight_decay: 0.001           #   updates of final training with only this group switched on
+  lr: 1.0e-4                    #   no schedule, no gradient clipping: a probe is final training
+  weight_decay: 0.001           #   on probe_pool with only this group switched on
   relative_update_cap: null     # [proposed] no cap (IDL §4.1 kappa: deviation, report it);
                                 #   ||B A||_F / ||W||_F is still logged per group
   seeds: [41, 42]               # [proposed] seeds[0] gives the reported selection (41 = final
@@ -129,6 +133,7 @@ selection:
   # RandomLoRA/full_2250_five_masks/mask_manifest.json on benny/random-lora-2250-five-masks.
   random_mask_seed: 20261202
   n_random_masks: 5
+  random_mask_method: maximal_uniform  # [run] uniform over the 11 maximal sets (6 groups only)
 
 final_training:                 # [run] every value: Full LoRA 2250 run, reused by Random LoRA
   max_updates: 27000            # 12 epochs x 2250 frames; IDL §4.3 planned 2000-4000, raised
