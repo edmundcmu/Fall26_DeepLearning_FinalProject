@@ -55,7 +55,7 @@ command uses the thirty-group protocol (`configs/adapter_selection_30g_L1000.yam
 ```bash
 python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/x/Full_LoRA --groups all
 python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/x/Random_01 \
-    --mask experiments/random_lora_30g/Random_01.json
+    --mask experiments_30groups/random_lora_30g/Random_01.json
 python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/x/FA-JOINT --mask runs/selection/FA-JOINT.json
 ```
 

@@ -144,7 +144,10 @@ selection:
   #   six-group L1000 probes (experiments/protocol_v2_L1000) had been seen: there all six
   #   singleton a* sat on the bound 1 while the unbounded fit wanted 1.00-1.13, so 1 still
   #   clips every group and hides how far each probe would be used. 10 does not bind there;
-  #   the relative ridge still keeps a* small. To be confirmed by the team.
+  #   the relative ridge still keeps a* small. Confirmed 2026-12-04 by the selector lead,
+  #   before any Eq. 5 fit or selection was run on the thirty-group probes (only a seed-41 vs
+  #   seed-42 stability and response-collinearity summary of them had been seen). IDL Eq. 5
+  #   bounds a by 1, so this is a reported deviation.
   coefficient_upper_bound: 10.0
   # [proposed] Reported only (sensitivity/upper_bound_*); never replaces the selection above.
   #   1: the six-group rule (at most the whole probe update); null: no upper bound.

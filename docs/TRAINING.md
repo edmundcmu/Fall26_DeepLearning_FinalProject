@@ -50,7 +50,7 @@ One run per line: a name, then the `src.train` arguments that choose the adapter
 ```
 # name          groups
 Full_LoRA       --groups all
-Random_01       --mask experiments/random_lora_30g/Random_01.json
+Random_01       --mask experiments_30groups/random_lora_30g/Random_01.json
 FA-JOINT        --mask runs/selection/FA-JOINT.json
 FA-JOINT_s42    --mask runs/selection/FA-JOINT.json --seed 42
 ```
@@ -159,14 +159,14 @@ With the default (thirty-group) config:
 
 ```bash
 python -m src.probes --checkpoint <uma-m-1p1.pt> --out runs/probes --seeds 41 --u0-only
-python -m src.random_masks --costs runs/probes/manifest.json --out experiments/random_lora_30g
-python -m src.random_masks --costs runs/probes/manifest.json --out experiments/random_lora_30g_fill \
+python -m src.random_masks --costs runs/probes/manifest.json --out experiments_30groups/random_lora_30g
+python -m src.random_masks --costs runs/probes/manifest.json --out experiments_30groups/random_lora_30g_fill \
     --method random_order_fill      # commit both mask directories before any probe response is seen
 python -m src.probes --checkpoint <uma-m-1p1.pt> --out runs/probes --seeds 41 --force-gradient
 python -m src.selection --probes runs/probes --out runs/selection --seeds 41 \
     --gradient-scores runs/probes/force_gradient.json \
-    --random-manifest experiments/random_lora_30g/mask_manifest.json \
-                      experiments/random_lora_30g_fill/mask_manifest.json
+    --random-manifest experiments_30groups/random_lora_30g/mask_manifest.json \
+                      experiments_30groups/random_lora_30g_fill/mask_manifest.json
 ```
 
 Probe seed 42 (the stability check) can follow later into the same `--out`; until then pass

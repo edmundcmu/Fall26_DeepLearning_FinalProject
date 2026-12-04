@@ -8,7 +8,7 @@
 # same loop (results in experiments/full_lora and experiments/random_lora), all six-group. Under the
 # default config Full_LoRA trains the thirty-group Full LoRA that the thirty-group protocol needs;
 # the Random_0k lines below are six-group masks and need SELECTION_CONFIG=configs/adapter_selection.yaml
-# (thirty-group masks: --mask experiments/random_lora_30g/Random_0k.json). Uncomment to retrain.
+# (thirty-group masks: --mask experiments_30groups/random_lora_30g/Random_0k.json). Uncomment to retrain.
 #Full_LoRA       --groups all
 #Random_01       --mask experiments/random_lora/mask_manifest.json --run random_01
 #Random_02       --mask experiments/random_lora/mask_manifest.json --run random_02
