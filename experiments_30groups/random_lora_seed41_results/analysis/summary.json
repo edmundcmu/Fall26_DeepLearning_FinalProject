@@ -64,5 +64,16 @@
     "H_force_mae": 0.008175591783284055,
     "Cu_force_mae": 0.004480426541305032,
     "best_step": 22500
+  },
+  {
+    "method": "RandomFill_03",
+    "family": "RandomFill",
+    "parameters": 171520,
+    "normalized_objective": 0.03448068205920436,
+    "aligned_energy_mae": 0.11985374273218997,
+    "raw_energy_mae": 1.5097531322939512,
+    "H_force_mae": 0.008281216461460433,
+    "Cu_force_mae": 0.005171042931179989,
+    "best_step": 27000
   }
 ]

@@ -1,6 +1,6 @@
 # FA and Random diagnostic plots (interim)
 
-`adapter_group_selection.png` shows which 30-group adapter sites are enabled for each final run; blue is a binary mask, not an attention strength. FA and the five completed Random runs share the pinned checkpoint, commit, split and calibration; RandomFill_03 is still running.
+`adapter_group_selection.png` shows which 30-group adapter sites are enabled for each final run; blue is a binary mask, not an attention strength. FA and the six completed Random runs share the pinned checkpoint, commit, split and calibration.
 
 `paired_force_errors.png` compares FA-JOINT and FA-Independent per-frame H or Cu force component MAE, on the same checkpoint_val frames. H is absent in 167 of 466 frames. Frame counts give equal weight to frames and therefore are not the same as global atom-component MAE.
 
