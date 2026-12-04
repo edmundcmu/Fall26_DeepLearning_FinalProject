@@ -1,9 +1,12 @@
 # Adapter selection with 30 groups (role x block), probe length 1000 (written 2026-12-03).
 #
-# Same as configs/adapter_selection_v2_L1000.yaml except the adapter groups and the Random
-# LoRA settings. The six groups (R / S / A x early / late) become thirty: R / S / A x each of
-# the 10 blocks. The thirty groups cover exactly the same sites as the six, so the budget
-# (half of all adapter parameters), the objective, the data and final_training are unchanged.
+# Same as configs/adapter_selection_v2_L1000.yaml except the adapter groups, the Random LoRA
+# settings and the selection keys added to configs/adapter_selection.yaml on 2026-12-03
+# (coefficient_upper_bound and its sensitivity, tie_break with coefficient_norm,
+# prune_zero_coefficients). The six groups (R / S / A x early / late) become thirty: R / S / A
+# x each of the 10 blocks. The thirty groups cover exactly the same sites as the six, so the
+# budget (half of all adapter parameters), the objective, the data and final_training are
+# unchanged. This is the only thirty-group config.
 #
 # Disclose in the report: the six-group protocol was run first (v1: 50-update probes,
 # experiments/fa_joint_independent_2250). Its FA-JOINT / FA-Independent selections are not
@@ -129,11 +132,24 @@ selection:
   #   lambda = ridge_lambda * mean_g ||D q_g||^2 over all K groups on the fit set
   ridge_lambda: 1.0e-3
   ridge_lambda_mode: relative
+  # Eq. 5 box 0 <= a <= coefficient_upper_bound; null = no upper bound (a >= 0 only). The
+  # lower bound 0 is fixed in the code (a probe's sign is meaningful; see adapter_selection.yaml).
+  # [proposed] 1.0 as in the six-group selection: a fit uses at most the whole probe update.
+  #   Lock before any thirty-group probe response is inspected.
+  coefficient_upper_bound: 1.0
+  # [proposed] Reported only (sensitivity/upper_bound_*); never replaces the selection above.
+  coefficient_upper_bound_sensitivity: [10.0, null]
   stop_policy: fill_budget      # [proposed] same budget use as Random and Full
   infeasible_policy: skip       # [proposed] a group that no longer fits is skipped and the next
                                 #   one is tried, so every selection is an inclusion-maximal set
-  tie_break: [cost, group_order]  # [proposed] equal gain: smaller cost first, then group order
-  report_bound_hits: true       # [proposed] report how many a* sit at 0 or 1; never re-tune on it
+  # [proposed] gains (or J) equal to 1e-9 relative are ties: smaller cost, then smaller ||a*||^2,
+  #   then group order. With thirty groups in three cost classes, equal costs are common.
+  tie_break: [cost, coefficient_norm, group_order]
+  report_bound_hits: true       # [proposed] report how many a* sit at 0 or the upper bound;
+                                #   never re-tune the reported selection on it
+  # [proposed] Also report FA-JOINT-prune (FA-JOINT unchanged): drop selected groups at a* = 0,
+  #   refill the budget greedily, keep the new set only if it lowers J(selector_dev).
+  prune_zero_coefficients: true
   # Predeclared sensitivity analysis of the Eq. 5 fit set (50 / 100 / 150 frames).
   # The reported selection ALWAYS uses the first entry; the others are only reported.
   fit_sets:
@@ -150,10 +166,13 @@ selection:
   # from the inclusion-maximal feasible masks (the six-group definition), seeded below. The
   # 75,988,930 masks cannot be enumerated; groups of one role have equal cost, so a mask is
   # drawn as a block-count type (r, s, a) with probability proportional to its number of masks,
-  # then r of the R groups, s of the S groups and a of the A groups. Sampler not written yet;
-  # draw the masks before any probe response of this protocol is inspected.
+  # then r of the R groups, s of the S groups and a of the A groups (src.random_masks). Draw
+  # the masks before any probe response of this protocol is inspected:
+  #   python -m src.random_masks --config configs/adapter_selection_30g_L1000.yaml \
+  #       --costs <probes out>/manifest.json --out experiments/random_lora_30g
   random_mask_seed: 20261203
   n_random_masks: 3
+  random_mask_method: maximal_uniform  # [proposed] uniform over the maximal masks, as six groups
 
 final_training:                 # [run] every value: Full LoRA 2250 run, reused by Random LoRA
   max_updates: 27000            # 12 epochs x 2250 frames; IDL §4.3 planned 2000-4000, raised

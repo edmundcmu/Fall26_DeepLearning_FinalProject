@@ -7,7 +7,7 @@ No model is loaded. Never reads checkpoint-validation or test labels.
     python -m src.selection --probes runs/probes --out runs/selection
         [--gradient-scores runs/probes/force_gradient.json]
         [--random-manifest experiments/random_lora/mask_manifest.json]
-        [--seeds 41] [--config configs/adapter_selection_30groups.yaml]
+        [--seeds 41] [--config configs/adapter_selection_30g_L1000.yaml]
 
 With more than ENUMERATION_MAX_GROUPS groups (the 30-group config) the exact enumeration,
 ranks among maximal sets and the maximal_uniform Random masks are unavailable.

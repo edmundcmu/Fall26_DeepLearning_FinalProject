@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GROUPS = ["R_early", "R_late", "S_early", "S_late", "A_early", "A_late"]  # config order
 COSTS = np.array([39680, 39680, 99840, 99840, 32000, 32000])             # Random LoRA suite
 BUDGET = 171520
-GROUPS30 = [f"{role}_b{b}" for role in "RSA" for b in range(10)]       # adapter_selection_30groups.yaml
+GROUPS30 = [f"{role}{b}" for role in "RSA" for b in range(10)]         # adapter_selection_30g_L1000.yaml
 COSTS30 = np.array([7936] * 10 + [19968] * 10 + [6400] * 10)           # a fifth of COSTS per block
 
 
@@ -419,24 +419,36 @@ def test_config_selection_section_is_usable():
     fitter, results = run_fa_selectors(toy_bank(), sel, 2)  # every key the selectors read exists
     assert set(results) == {"FA-JOINT", "FA-JOINT-prune", "FA-Independent"} and fitter.upper == 1.0
     assert sel["random_mask_method"] == "maximal_uniform"
+    assert cfg["probe"]["steps"] == 50  # v1 as run; longer probes have their own config files
 
 
-def test_30_group_config_matches_the_main_config():
+def test_30_group_config_differs_only_in_groups_and_random_masks():
+    """adapter_selection_30g_L1000.yaml: every section but adapters / selection is v2's
+    (1000-update probes); adapters and selection are the main config's except the groups and
+    the Random LoRA seed and count."""
     import yaml
 
-    main = yaml.safe_load((ROOT / "configs/adapter_selection.yaml").read_text())
-    alt = yaml.safe_load((ROOT / "configs/adapter_selection_30groups.yaml").read_text())
-    assert set(alt) == set(main)
+    def load(name):
+        return yaml.safe_load((ROOT / "configs" / name).read_text())
+
+    main, v2 = load("adapter_selection.yaml"), load("adapter_selection_v2_L1000.yaml")
+    alt = load("adapter_selection_30g_L1000.yaml")
+    assert set(alt) == set(main) == set(v2)
     for key in main:
         if key not in ("adapters", "selection"):
-            assert alt[key] == main[key], key
-    drop = lambda d, k: {kk: v for kk, v in d.items() if kk != k}  # noqa: E731
+            assert alt[key] == v2[key], key
+    assert alt["probe"]["steps"] == 1000
+
+    def drop(d, *keys):
+        return {k: v for k, v in d.items() if k not in keys}
+
     assert drop(alt["adapters"], "groups") == drop(main["adapters"], "groups")
-    assert drop(alt["selection"], "random_mask_method") == drop(main["selection"], "random_mask_method")
-    assert alt["selection"]["random_mask_method"] == "random_order_fill"
+    random_draw = ("random_mask_seed", "n_random_masks")
+    assert drop(alt["selection"], *random_draw) == drop(main["selection"], *random_draw)
+    assert [alt["selection"][k] for k in random_draw] == [20261203, 3]
     assert list(alt["adapters"]["groups"]) == GROUPS30
-    for old, patterns in main["adapters"]["groups"].items():  # R_early = R_b0..R_b4, block by block
+    for old, patterns in main["adapters"]["groups"].items():  # R_early = R0..R4, block by block
         role, half = old.split("_")
         span, blocks = ("[0-4]", range(5)) if half == "early" else ("[5-9]", range(5, 10))
         for b in blocks:
-            assert alt["adapters"]["groups"][f"{role}_b{b}"] == [p.replace(span, str(b)) for p in patterns]
+            assert alt["adapters"]["groups"][f"{role}{b}"] == [p.replace(span, str(b)) for p in patterns]

@@ -71,18 +71,19 @@ def test_groups_capture_expected_sites():
 
 
 def test_30_groups_split_the_same_sites():
-    # configs/adapter_selection_30groups.yaml: one group per role x block. On the tiny 2-block
-    # model, R_b0 + R_b1 must hold exactly the sites of R_early + R_late (and S, A alike),
+    # configs/adapter_selection_30g_L1000.yaml: one group per role x block. On the tiny 2-block
+    # model, R0 + R1 must hold exactly the sites of R_early + R_late (and S, A alike),
     # with equal parameters per block and every legal site still in a group.
     six = LoRAModel(tiny_uma()[0], tiny_config())
-    project = LoRAConfig.from_yaml(ROOT / "configs/adapter_selection_30groups.yaml")
-    groups = {g: p for g, p in project.groups.items() if g.endswith(("_b0", "_b1"))}
+    project = LoRAConfig.from_yaml(ROOT / "configs/adapter_selection_30g_L1000.yaml")
+    groups = {g: p for g, p in project.groups.items() if g[1:] in ("0", "1")}
+    assert sorted(groups) == ["A0", "A1", "R0", "R1", "S0", "S1"]
     thirty = LoRAModel(tiny_uma()[0], LoRAConfig(groups=groups, rank=2))
     assert thirty.unassigned == []
     for role in "RSA":
-        b0, b1 = set(thirty.sites(f"{role}_b0")), set(thirty.sites(f"{role}_b1"))
+        b0, b1 = set(thirty.sites(f"{role}0")), set(thirty.sites(f"{role}1"))
         assert b0 == set(six.sites(f"{role}_early")) and b1 == set(six.sites(f"{role}_late"))
-        assert thirty.param_count([f"{role}_b0"]) == thirty.param_count([f"{role}_b1"])
+        assert thirty.param_count([f"{role}0"]) == thirty.param_count([f"{role}1"])
     assert thirty.param_count(list(groups)) == six.param_count(six.group_ids())
 
 
