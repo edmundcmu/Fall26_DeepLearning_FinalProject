@@ -20,8 +20,8 @@
 
 data:
   # Full cell-family split, every unique frame (2250/932/1035). The IDL §3.2 subsample
-  # (500/100/200) is i-x20/uma_cuh_baseline/data/prepared and is a strict subset of it.
-  prepared_dir: i-x20/uma_cuh_baseline/data/prepared_full
+  # (500/100/200) is experiments/uma_cuh_baseline/data/prepared and is a strict subset of it.
+  prepared_dir: experiments/uma_cuh_baseline/data/prepared_full
   split_seed: 11785             # selector-dev / checkpoint-val / probe-block sampling (locked)
   selector_split: configs/selector_split.json   # written once by `python -m src.data`; never overwritten
   n_selector_dev: 466           # half of the 932 val frames (IDL §3.2 halves the val split)
@@ -46,7 +46,7 @@ objective:                      # IDL Eq. (2)
   no_h_policy: population_unbiased  # [run] renormalize | skip_term | population_unbiased
   # [run] One calibration (offsets, sigma_e/h/cu) fitted on all 2250 train frames, shared by
   # every method, probes and selection included. Copied byte for byte from
-  # FullLoRA_FullData/full_2250_12epochs/artifacts/calibration.json (benny/full-lora-2250-12epochs).
+  # experiments/full_lora/full_2250_12epochs/artifacts/calibration.json (benny/full-lora-2250-12epochs).
   calibration: configs/calibration_u0_train.json
   calibration_sha256: 908cea92780c4a947d5cd774c8155940c78a54b2a0612f337ef997346f93737b
 

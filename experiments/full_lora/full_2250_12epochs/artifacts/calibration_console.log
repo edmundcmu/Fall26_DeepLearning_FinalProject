@@ -1,0 +1,70 @@
+GPU: NVIDIA RTX PRO 6000 Blackwell Server Edition
+Verifying original U0 checkpoint hash...
+U0 checkpoint hash verified.
+WARNING:root:If 'dataset_list' is provided in the config, the code assumes that each dataset maps to itself. Please use 'dataset_mapping' as 'dataset_list' is deprecated and will be removed in the future.
+WARNING:root:The 'seed' argument is deprecated and will be removed in future versions. Please set the seed in the MLIPPredictUnit configuration instead.
+WARNING:root:Running (unknown commit) with inference settings: traineval
+U0 train inference 50/2250
+U0 train inference 100/2250
+U0 train inference 150/2250
+U0 train inference 200/2250
+U0 train inference 250/2250
+U0 train inference 300/2250
+U0 train inference 350/2250
+U0 train inference 400/2250
+U0 train inference 450/2250
+U0 train inference 500/2250
+U0 train inference 550/2250
+U0 train inference 600/2250
+U0 train inference 650/2250
+U0 train inference 700/2250
+U0 train inference 750/2250
+U0 train inference 800/2250
+U0 train inference 850/2250
+U0 train inference 900/2250
+U0 train inference 950/2250
+U0 train inference 1000/2250
+U0 train inference 1050/2250
+U0 train inference 1100/2250
+U0 train inference 1150/2250
+U0 train inference 1200/2250
+U0 train inference 1250/2250
+U0 train inference 1300/2250
+U0 train inference 1350/2250
+U0 train inference 1400/2250
+U0 train inference 1450/2250
+U0 train inference 1500/2250
+U0 train inference 1550/2250
+U0 train inference 1600/2250
+U0 train inference 1650/2250
+U0 train inference 1700/2250
+U0 train inference 1750/2250
+U0 train inference 1800/2250
+U0 train inference 1850/2250
+U0 train inference 1900/2250
+U0 train inference 1950/2250
+U0 train inference 2000/2250
+U0 train inference 2050/2250
+U0 train inference 2100/2250
+U0 train inference 2150/2250
+U0 train inference 2200/2250
+U0 train inference 2250/2250
+{
+  "offsets": {
+    "54,0": -0.12993792256461048,
+    "54,2": -2.4441747235946902
+  },
+  "provenance": {
+    "n_frames": 2250,
+    "source_ids_sha256": "a245e86755769c2b866682e22c69f8cc9930a108df425f3d966f996cbc6dc8e1",
+    "split": "train",
+    "statistic": "rms",
+    "train_sha256": "2a6c8722e79a8ee59b19fec14aab271a1320a8e6c2ef339e585671cd0e2d8eec",
+    "u0_checkpoint_sha256": "c30034edbf2e127f703f814cacb632661767da99b3e71c5b2ee5290510a52d68"
+  },
+  "sigma_cu": 0.04418023571821725,
+  "sigma_e": 0.2909082300941437,
+  "sigma_h": 0.1164600827150487
+}
+CALIBRATION_COMPLETE
+CALIBRATION_EXIT_CODE=0

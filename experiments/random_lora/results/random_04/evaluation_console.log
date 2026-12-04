@@ -1,0 +1,27 @@
+WARNING:root:If 'dataset_list' is provided in the config, the code assumes that each dataset maps to itself. Please use 'dataset_mapping' as 'dataset_list' is deprecated and will be removed in the future.
+Random_LoRA 100/466
+Random_LoRA 200/466
+Random_LoRA 300/466
+Random_LoRA 400/466
+{
+  "split": "checkpoint_val",
+  "n_frames": 466,
+  "best_checkpoint": {
+    "step": 22500,
+    "val_loss": 0.025905029547490396,
+    "seed": 41
+  },
+  "fixed_calibration": "U0 offsets and scales fitted on 2250 training frames",
+  "test_used": false,
+  "models": {
+    "Random_LoRA": {
+      "raw_energy_MAE_eV_per_configuration": 1.5195169141425864,
+      "aligned_energy_MAE_eV_per_configuration": 0.10160537196815501,
+      "H_force_component_MAE_eV_per_A": 0.008748882159567348,
+      "Cu_force_component_MAE_eV_per_A": 0.004151471648852279,
+      "normalized_objective": 0.025905130567031625
+    }
+  }
+}
+EVALUATION_COMPLETE
+EVALUATION_EXIT_CODE=0

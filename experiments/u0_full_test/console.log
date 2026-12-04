@@ -1,0 +1,95 @@
+WARNING:root:If 'dataset_list' is provided in the config, the code assumes that each dataset maps to itself. Please use 'dataset_mapping' as 'dataset_list' is deprecated and will be removed in the future.
+WARNING:root:The 'seed' argument is deprecated and will be removed in future versions. Please set the seed in the MLIPPredictUnit configuration instead.
+WARNING:root:Running (unknown commit) with inference settings: traineval
+Inference 25/1035
+Inference 50/1035
+Inference 75/1035
+Inference 100/1035
+Inference 125/1035
+Inference 150/1035
+Inference 175/1035
+Inference 200/1035
+Inference 225/1035
+Inference 250/1035
+Inference 275/1035
+Inference 300/1035
+Inference 325/1035
+Inference 350/1035
+Inference 375/1035
+Inference 400/1035
+Inference 425/1035
+Inference 450/1035
+Inference 475/1035
+Inference 500/1035
+Inference 525/1035
+Inference 550/1035
+Inference 575/1035
+Inference 600/1035
+Inference 625/1035
+Inference 650/1035
+Inference 675/1035
+Inference 700/1035
+Inference 725/1035
+Inference 750/1035
+Inference 775/1035
+Inference 800/1035
+Inference 825/1035
+Inference 850/1035
+Inference 875/1035
+Inference 900/1035
+Inference 925/1035
+Inference 950/1035
+Inference 975/1035
+Inference 1000/1035
+Inference 1025/1035
+Inference 1035/1035
+{
+  "n_configurations": 1035,
+  "forces": {
+    "H": {
+      "n_atoms": 1202,
+      "n_components": 3606,
+      "mae_eV_per_A": 0.04054212133021497,
+      "rmse_eV_per_A": 0.10273984191220244,
+      "configuration_mean_mae_eV_per_A": 0.040542121330214974
+    },
+    "Cu": {
+      "n_atoms": 55890,
+      "n_components": 167670,
+      "mae_eV_per_A": 0.016643723323688537,
+      "rmse_eV_per_A": 0.03193031929521852,
+      "configuration_mean_mae_eV_per_A": 0.016643723323688537
+    },
+    "all": {
+      "n_atoms": 57092,
+      "n_components": 171276,
+      "mae_eV_per_A": 0.017146873929795258,
+      "rmse_eV_per_A": 0.03493296804998864,
+      "configuration_mean_mae_eV_per_A": 0.017147468697810406
+    }
+  },
+  "raw_energy_mae_eV_per_configuration": 1.2719626934509054,
+  "raw_energy_rmse_eV_per_configuration": 1.430655734674501,
+  "raw_energy_mae_eV_per_atom": 0.022855859076240746,
+  "train_offset_aligned_energy_mae_eV_per_configuration": 0.6486464218143569,
+  "train_offset_aligned_energy_rmse_eV_per_configuration": 0.6584665813944283,
+  "label": "Frozen U0",
+  "split": "full test cell family",
+  "checkpoint_sha256": "c30034edbf2e127f703f814cacb632661767da99b3e71c5b2ee5290510a52d68",
+  "test_file_sha256": "7a249dcd2f9c5dab535cf8dc42ad699a80c337c027271e8eecbb6d20a34bb72d",
+  "calibration": "fixed U0 offsets fitted on original 500 training configurations",
+  "energy_offsets_eV": {
+    "Cu54": -0.14283199474562358,
+    "H2Cu54": -2.4636511054404675
+  },
+  "task": "oc20",
+  "inference_settings": "traineval",
+  "test_frames_previously_sealed": true,
+  "gpu": "NVIDIA L4",
+  "gpu_peak_allocated_bytes": 9849149440,
+  "prediction_seconds_this_invocation": 417.76138988599996,
+  "resumed_from": 0,
+  "force_mask": "all stored atoms"
+}
+INFERENCE_COMPLETE
+INFERENCE_EXIT_CODE=0

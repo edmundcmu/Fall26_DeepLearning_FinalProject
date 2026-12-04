@@ -6,7 +6,7 @@ No model is loaded. Never reads checkpoint-validation or test labels.
 
     python -m src.selection --probes runs/probes --out runs/selection
         [--gradient-scores runs/probes/force_gradient.json]
-        [--random-manifest RandomLoRA/full_2250_five_masks/mask_manifest.json]
+        [--random-manifest experiments/random_lora/mask_manifest.json]
         [--seeds 41] [--config configs/adapter_selection_30groups.yaml]
 
 With more than ENUMERATION_MAX_GROUPS groups (the 30-group config) the exact enumeration,
@@ -514,7 +514,7 @@ class RandomMaskSampler(Selector):
         """n_masks distinct inclusion-maximal masks (config selection.random_mask_method).
 
         maximal_uniform: random.Random(seed).sample from maximal_feasible_sets, uniform over
-          the maximal sets; reproduces RandomLoRA/full_2250_five_masks/mask_manifest.json
+          the maximal sets; reproduces experiments/random_lora/mask_manifest.json
           (seed 20261202, 5 masks). Needs K <= ENUMERATION_MAX_GROUPS.
         random_order_fill: for many groups. Each mask visits the groups in a
           random.Random(seed) order and adds every group that still fits, which ends in a

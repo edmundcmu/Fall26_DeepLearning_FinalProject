@@ -1,7 +1,7 @@
 """Pinned Cu/H frames and the locked selector split (IDL §3.2, §4.1).
 
 Two cell-family-held-out splits of the same pinned source live in
-i-x20/uma_cuh_baseline/data (not the ColabFit pilot data of uma_cuh_uma_m_baseline.py):
+experiments/uma_cuh_baseline/data (not the ColabFit pilot data of uma_cuh_uma_m_baseline.py):
 
 - PREPARED_DIR, the default: every unique frame, train 2250 / val 932 / test 1035
   (scripts/prepare_full_data.py). FA-JOINT and its controls use this split.
@@ -23,8 +23,8 @@ from pathlib import Path
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PREPARED_DIR = REPO_ROOT / "i-x20/uma_cuh_baseline/data/prepared_full"
-LEGACY_PREPARED_DIR = REPO_ROOT / "i-x20/uma_cuh_baseline/data/prepared"
+PREPARED_DIR = REPO_ROOT / "experiments/uma_cuh_baseline/data/prepared_full"
+LEGACY_PREPARED_DIR = REPO_ROOT / "experiments/uma_cuh_baseline/data/prepared"
 SELECTOR_SPLIT_PATH = REPO_ROOT / "configs/selector_split.json"  # locked, split_seed 11785
 
 

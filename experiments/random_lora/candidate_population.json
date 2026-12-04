@@ -1,0 +1,102 @@
+[
+  {
+    "index": 0,
+    "groups": [
+      "R_early",
+      "S_early",
+      "A_early"
+    ],
+    "trainable_parameters": 171520
+  },
+  {
+    "index": 1,
+    "groups": [
+      "R_early",
+      "S_early",
+      "A_late"
+    ],
+    "trainable_parameters": 171520
+  },
+  {
+    "index": 2,
+    "groups": [
+      "R_early",
+      "S_late",
+      "A_early"
+    ],
+    "trainable_parameters": 171520
+  },
+  {
+    "index": 3,
+    "groups": [
+      "R_early",
+      "S_late",
+      "A_late"
+    ],
+    "trainable_parameters": 171520
+  },
+  {
+    "index": 4,
+    "groups": [
+      "R_late",
+      "S_early",
+      "A_early"
+    ],
+    "trainable_parameters": 171520
+  },
+  {
+    "index": 5,
+    "groups": [
+      "R_late",
+      "S_early",
+      "A_late"
+    ],
+    "trainable_parameters": 171520
+  },
+  {
+    "index": 6,
+    "groups": [
+      "R_late",
+      "S_late",
+      "A_early"
+    ],
+    "trainable_parameters": 171520
+  },
+  {
+    "index": 7,
+    "groups": [
+      "R_late",
+      "S_late",
+      "A_late"
+    ],
+    "trainable_parameters": 171520
+  },
+  {
+    "index": 8,
+    "groups": [
+      "S_early",
+      "A_early",
+      "A_late"
+    ],
+    "trainable_parameters": 163840
+  },
+  {
+    "index": 9,
+    "groups": [
+      "S_late",
+      "A_early",
+      "A_late"
+    ],
+    "trainable_parameters": 163840
+  },
+  {
+    "index": 10,
+    "groups": [
+      "R_early",
+      "R_late",
+      "A_early",
+      "A_late"
+    ],
+    "trainable_parameters": 143360
+  }
+]

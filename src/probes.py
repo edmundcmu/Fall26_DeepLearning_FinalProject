@@ -62,20 +62,10 @@ class ProbeRecord:
 
 def predict_stack(model, frames, calibration) -> TargetStack:
     """Predictions of the model as it stands, frame by frame, energies aligned."""
-    import torch
+    from .evaluate import predict_frames
 
-    model.model.eval()
-    energies, forces = [], []
-    with torch.enable_grad():  # forces are -dE/dR even without a training graph
-        for frame in frames:
-            energy, force = model.predict([frame], create_graph=False)
-            energies.append(float(energy.reshape(-1)[0]))
-            forces.append(force.detach().cpu().numpy().reshape(-1, 3))
-    stack = TargetStack.from_predictions(frames, np.array(energies), np.concatenate(forces),
-                                         calibration)
-    if not np.isfinite(stack.values).all():
-        raise FloatingPointError("Non-finite predictions")
-    return stack
+    energies, forces, _ = predict_frames(model, frames, log_every=0)
+    return TargetStack.from_predictions(frames, energies, np.concatenate(forces), calibration)
 
 
 def load_or_predict_u0(model, datasets: dict, calibration, path) -> dict[str, TargetStack]:
@@ -206,7 +196,7 @@ class ProbeRunner:
             group_id=group_id, seed=int(seed), steps=int(cfg["steps"]),
             batch_size=int(cfg["batch_size"]), lr=float(cfg["lr"]), cap_hits=result.cap_hits,
             trainable_params=result.trainable_params, max_relative_update=float(ratio),
-            mean_train_loss=float(np.mean([row["loss"] for row in result.log])),
+            mean_train_loss=float(np.mean([row["train_loss"] for row in result.log])),
             train_seconds=result.wall_seconds, wall_seconds=time.perf_counter() - start,
             peak_gpu_bytes=result.peak_gpu_bytes, path=f"{final.name}/response.npz",
             adapter_path=adapter)
