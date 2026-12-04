@@ -1,0 +1,461 @@
+{
+  "budget": 171520,
+  "J_empty": 0.9235419581702101,
+  "n_feasible": 36,
+  "n_maximal": 11,
+  "best": {
+    "groups": [
+      "R_early",
+      "R_late",
+      "A_late"
+    ],
+    "params": 111360,
+    "J": 0.2632067863450923,
+    "maximal": false
+  },
+  "best_maximal": {
+    "groups": [
+      "R_early",
+      "R_late",
+      "A_early",
+      "A_late"
+    ],
+    "params": 143360,
+    "J": 0.26320678634509237,
+    "maximal": true
+  },
+  "methods": {
+    "FA-JOINT": {
+      "groups": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ],
+      "J": 0.26320678634509237,
+      "rank_all": 2,
+      "rank_maximal": 1,
+      "regret": 5.551115123125783e-17,
+      "regret_maximal": 0.0
+    },
+    "FA-Independent": {
+      "groups": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ],
+      "J": 0.26320678634509237,
+      "rank_all": 2,
+      "rank_maximal": 1,
+      "regret": 5.551115123125783e-17,
+      "regret_maximal": 0.0
+    },
+    "Force-Gradient": {
+      "groups": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ],
+      "J": 0.26320678634509237,
+      "rank_all": 2,
+      "rank_maximal": 1,
+      "regret": 5.551115123125783e-17,
+      "regret_maximal": 0.0
+    },
+    "Random_01": {
+      "groups": [
+        "R_early",
+        "S_late",
+        "A_early"
+      ],
+      "J": 0.32525343114896,
+      "rank_all": 27,
+      "rank_maximal": 11,
+      "regret": 0.06204664480386768,
+      "regret_maximal": 0.06204664480386762
+    },
+    "Random_02": {
+      "groups": [
+        "S_late",
+        "A_early",
+        "A_late"
+      ],
+      "J": 0.32388222984176684,
+      "rank_all": 22,
+      "rank_maximal": 9,
+      "regret": 0.06067544349667453,
+      "regret_maximal": 0.060675443496674475
+    },
+    "Random_03": {
+      "groups": [
+        "R_late",
+        "S_early",
+        "A_early"
+      ],
+      "J": 0.3043191361025031,
+      "rank_all": 9,
+      "rank_maximal": 2,
+      "regret": 0.04111234975741079,
+      "regret_maximal": 0.04111234975741074
+    },
+    "Random_04": {
+      "groups": [
+        "R_early",
+        "S_early",
+        "A_early"
+      ],
+      "J": 0.312681259704987,
+      "rank_all": 14,
+      "rank_maximal": 5,
+      "regret": 0.04947447335989469,
+      "regret_maximal": 0.04947447335989463
+    },
+    "Random_05": {
+      "groups": [
+        "R_late",
+        "S_early",
+        "A_late"
+      ],
+      "J": 0.30431913610250355,
+      "rank_all": 10,
+      "rank_maximal": 3,
+      "regret": 0.04111234975741124,
+      "regret_maximal": 0.04111234975741118
+    }
+  },
+  "table": [
+    {
+      "groups": [
+        "R_early",
+        "R_late",
+        "A_late"
+      ],
+      "params": 111360,
+      "J": 0.2632067863450923,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_early",
+        "R_late",
+        "A_early",
+        "A_late"
+      ],
+      "params": 143360,
+      "J": 0.26320678634509237,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "R_early",
+        "R_late"
+      ],
+      "params": 79360,
+      "J": 0.2632067863450924,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_early",
+        "R_late",
+        "A_early"
+      ],
+      "params": 111360,
+      "J": 0.2632067863450925,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_late",
+        "A_early"
+      ],
+      "params": 71680,
+      "J": 0.26424609761390205,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_late",
+        "A_early",
+        "A_late"
+      ],
+      "params": 103680,
+      "J": 0.26424609761390205,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_late",
+        "A_late"
+      ],
+      "params": 71680,
+      "J": 0.2643755504644396,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_late"
+      ],
+      "params": 39680,
+      "J": 0.2645790058543779,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_late",
+        "S_early",
+        "A_early"
+      ],
+      "params": 171520,
+      "J": 0.3043191361025031,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "R_late",
+        "S_early",
+        "A_late"
+      ],
+      "params": 171520,
+      "J": 0.30431913610250355,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "R_late",
+        "S_early"
+      ],
+      "params": 139520,
+      "J": 0.30431913610250366,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_early",
+        "S_early"
+      ],
+      "params": 139520,
+      "J": 0.3126812597049869,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_early",
+        "S_early",
+        "A_late"
+      ],
+      "params": 171520,
+      "J": 0.31268125970498695,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "R_early",
+        "S_early",
+        "A_early"
+      ],
+      "params": 171520,
+      "J": 0.312681259704987,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "S_early"
+      ],
+      "params": 99840,
+      "J": 0.31286167570627366,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "S_early",
+        "A_early"
+      ],
+      "params": 131840,
+      "J": 0.31286167570627366,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "S_early",
+        "A_late"
+      ],
+      "params": 131840,
+      "J": 0.31286167570627366,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "S_early",
+        "A_early",
+        "A_late"
+      ],
+      "params": 163840,
+      "J": 0.31286167570627366,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "R_late",
+        "S_late"
+      ],
+      "params": 139520,
+      "J": 0.3129666187566905,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_late",
+        "S_late",
+        "A_late"
+      ],
+      "params": 171520,
+      "J": 0.31296661875669285,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "R_late",
+        "S_late",
+        "A_early"
+      ],
+      "params": 171520,
+      "J": 0.3129666187566945,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "S_late"
+      ],
+      "params": 99840,
+      "J": 0.32388222984176684,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "S_late",
+        "A_early"
+      ],
+      "params": 131840,
+      "J": 0.32388222984176684,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "S_late",
+        "A_late"
+      ],
+      "params": 131840,
+      "J": 0.32388222984176684,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "S_late",
+        "A_early",
+        "A_late"
+      ],
+      "params": 163840,
+      "J": 0.32388222984176684,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "R_early",
+        "S_late",
+        "A_late"
+      ],
+      "params": 171520,
+      "J": 0.32525343114895994,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "R_early",
+        "S_late",
+        "A_early"
+      ],
+      "params": 171520,
+      "J": 0.32525343114896,
+      "maximal": true
+    },
+    {
+      "groups": [
+        "R_early",
+        "S_late"
+      ],
+      "params": 139520,
+      "J": 0.32525343114896016,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_early",
+        "A_late"
+      ],
+      "params": 71680,
+      "J": 0.4056768667505015,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_early",
+        "A_early",
+        "A_late"
+      ],
+      "params": 103680,
+      "J": 0.4056768667505015,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_early",
+        "A_early"
+      ],
+      "params": 71680,
+      "J": 0.4092835813074133,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "R_early"
+      ],
+      "params": 39680,
+      "J": 0.41280689149726213,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "A_late"
+      ],
+      "params": 32000,
+      "J": 0.4348175169381025,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "A_early",
+        "A_late"
+      ],
+      "params": 64000,
+      "J": 0.4671563154921752,
+      "maximal": false
+    },
+    {
+      "groups": [
+        "A_early"
+      ],
+      "params": 32000,
+      "J": 0.4795932199952867,
+      "maximal": false
+    },
+    {
+      "groups": [],
+      "params": 0,
+      "J": 0.9235419581702101,
+      "maximal": false
+    }
+  ]
+}

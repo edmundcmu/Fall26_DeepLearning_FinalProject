@@ -1,0 +1,47 @@
+{
+  "protocol_sha256": "a8303685970701ead1bf41745c8b8c6eeeec840baec1f7312b35b0283048ed18",
+  "inputs_sha256": {
+    "checkpoint": "c30034edbf2e127f703f814cacb632661767da99b3e71c5b2ee5290510a52d68",
+    "calibration": "908cea92780c4a947d5cd774c8155940c78a54b2a0612f337ef997346f93737b",
+    "selector_split": "3b09a5151071606b9ac178c6e8a80c2f0467368ce79b339a7246fc76465f57b6",
+    "prepared_manifest": "972eb548eda583406bf3de72db827e63ddec0a3704e402c1da0b2078d9a3767b"
+  },
+  "groups": [
+    "R_early",
+    "R_late",
+    "S_early",
+    "S_late",
+    "A_early",
+    "A_late"
+  ],
+  "trainable_params": {
+    "R_early": 39680,
+    "R_late": 39680,
+    "S_early": 99840,
+    "S_late": 99840,
+    "A_early": 32000,
+    "A_late": 32000
+  },
+  "probe": {
+    "steps": 1000,
+    "batch_size": 1,
+    "frame_order": "permutation",
+    "optimizer": "AdamW",
+    "lr": 0.0001,
+    "weight_decay": 0.001,
+    "relative_update_cap": null,
+    "seeds": [
+      41,
+      42
+    ],
+    "save_adapters": true
+  },
+  "frames": {
+    "probe_pool": 50,
+    "probe_extra_a": 50,
+    "probe_extra_b": 50,
+    "selector_dev": 466
+  },
+  "git_commit": "293843baa3ecd93358bba44e720cf85b5fc1beb4",
+  "device": "cuda"
+}
