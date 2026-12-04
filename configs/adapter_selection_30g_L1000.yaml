@@ -18,9 +18,10 @@
 #     trained with this file; the existing Full LoRA run used the six-group file.
 #   - Random LoRA draws from the thirty-group masks (selection section below), so the five
 #     six-group Random runs are not this protocol's Random baseline.
-#   - src.selection enumerates every subset (exact enumeration, Random mask population):
-#     2^30 subsets, 544,897,616 of them feasible and 75,988,930 inclusion-maximal. Both
-#     need code changes before src.selection can run on this file (probes do not).
+#   - 2^30 subsets, 544,897,616 of them feasible and 75,988,930 inclusion-maximal. The
+#     src.selection diagnostic enumeration covers the maximal sets only (MaximalEnumerator,
+#     about 3 CPU-hours per enumeration; --workers, --enumeration). The Random masks come
+#     from src.random_masks; src.selection does not read that manifest yet.
 #
 # Before the first probe (GPU host), check that the thirty groups capture every site the six
 # groups did, and nothing else: same "parameters per group" total (343,040) and the same list

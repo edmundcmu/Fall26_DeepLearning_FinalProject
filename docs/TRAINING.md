@@ -94,8 +94,8 @@ suite carries its own reference.
   Every `src.train` and `src.evaluate` call of the suite then uses it. The suite records it in
   `config.txt` and refuses to continue under another config, so set the same variable when you
   resume. Thirty-group Random masks come from `python -m src.random_masks` (one
-  `Random_0k.json` per mask, used as `--mask <file>`); `src.selection` lists every subset, which
-  thirty groups do not allow.
+  `Random_0k.json` per mask, used as `--mask <file>`); the Random sampler in `src.selection`
+  lists every subset, which thirty groups do not allow.
 
 ## 5. What a run leaves behind
 
@@ -154,6 +154,12 @@ python -m src.selection --probes runs/probes --out runs/selection \
 ```
 
 Both refuse to overwrite their output. Probes skip finished (group, seed) pairs when rerun.
+
+With the thirty-group config (`--config configs/adapter_selection_30g_L1000.yaml`), the
+diagnostic `enumeration.json` covers the 75,988,930 inclusion-maximal sets only, computed in
+`--workers` processes (default: every CPU). Each enumeration takes about 3 CPU-hours (22 min with
+8 workers on an Apple M4, 0.7 GB), and `--enumeration all` (default) runs three: the reported
+selection and the two upper-bound sensitivity fits. `--enumeration reported` runs only the first; `none` skips it.
 
 ## 8. Rules
 

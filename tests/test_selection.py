@@ -15,7 +15,7 @@ pytest.importorskip("scipy")
 from src.objective import ROW_E, ROW_F_CU, ROW_F_H, SpeciesBalancedObjective, TargetStack  # noqa: E402
 from src.selection import (ENUMERATION_MAX_GROUPS, TIE_BREAK, ExactEnumerator,  # noqa: E402
                            GradientRankSelector, GreedyForwardSelector, IndependentSelector,
-                           JointResidualFitter, PrunedGreedySelector, RandomMaskSampler,
+                           JointResidualFitter, MaximalEnumerator, PrunedGreedySelector, RandomMaskSampler,
                            ResponseBank, SelectionResult, bootstrap, bound_hits, feasible,
                            maximal_feasible_sets, resolve_probe_seeds, run_fa_selectors)
 
@@ -320,7 +320,89 @@ def test_enumeration_refuses_too_many_groups_but_greedy_still_runs():
     fitter = JointResidualFitter(bank, 1e-3)
     with pytest.raises(ValueError, match="too many"):
         ExactEnumerator().run(fitter, bank, 4, {})
-    assert len(GreedyForwardSelector(fitter).select(bank, 4).group_ids) == 4
+    joint = GreedyForwardSelector(fitter).select(bank, 4)
+    assert len(joint.group_ids) == 4
+    maximal = MaximalEnumerator().run(fitter, bank, 4, {"FA-JOINT": joint})  # maximal sets only
+    assert maximal["n_maximal"] == 2380 and maximal["methods"]["FA-JOINT"]["maximal"]  # C(17, 4)
+
+
+def random_bank(cost, seed=0, rows=60):
+    """Overlapping responses (a shared direction) and different fit / selector_dev rows."""
+    rng = np.random.default_rng(seed)
+    K = len(cost)
+    w = rng.uniform(0.2, 1.6, K)
+
+    def block():
+        Q = rng.normal(size=(rows, K)) * 0.1 + rng.normal(size=(rows, 1)) * 0.08
+        return Q @ w + rng.normal(size=rows) * 0.05, Q
+
+    (r, Q), (rd, Qd) = block(), block()
+    return ResponseBank([f"g{i}" for i in range(K)], np.asarray(cost), r, rd, Q, Qd,
+                        rng.uniform(0.5, 2.0, rows), rng.uniform(0.5, 2.0, rows))
+
+
+SEL = {"ridge_lambda": 1e-3, "stop_policy": "fill_budget", "prune_zero_coefficients": True}
+
+
+@pytest.mark.parametrize("cost,budget,upper", [
+    (COSTS, BUDGET, 1.0),
+    (COSTS, BUDGET, None),
+    ([3, 5, 7, 3, 5, 3, 7, 5, 3], 15, 1.0),      # three cost classes of uneven size
+    ([2, 3, 5, 7, 11, 13, 17], 20, 1.0),         # every cost distinct
+])
+def test_maximal_enumeration_matches_the_exact_one(cost, budget, upper):
+    bank = random_bank(cost)
+    fitter, results = run_fa_selectors(bank, {**SEL, "coefficient_upper_bound": upper}, budget)
+    exact = ExactEnumerator().run(fitter, bank, budget, results)
+    stream = MaximalEnumerator(top=5).run(fitter, bank, budget, results)
+    assert stream["n_maximal"] == exact["n_maximal"]
+    for key in ("groups", "params", "coefficients", "a_sq_norm"):
+        assert stream["best_maximal"][key] == exact["best_maximal"][key], key
+    assert stream["best_maximal"]["J"] == exact["best_maximal"]["J"]
+    for name, m in exact["methods"].items():
+        s = stream["methods"][name]
+        assert s["rank_maximal"] == m["rank_maximal"] and s["J"] == m["J"], name
+        assert s["regret_maximal"] == pytest.approx(m["regret_maximal"], abs=1e-15)
+    maximal_J = sorted(t["J"] for t in exact["table"] if t["maximal"])
+    assert [t["J"] for t in stream["top_maximal"]] == maximal_J[:5]
+    dist = stream["distribution"]
+    assert sum(dist["histogram"]["counts"]) == exact["n_maximal"]
+    assert dist["quantiles"]["0"] == pytest.approx(maximal_J[0], rel=1e-6)
+    assert dist["quantiles"]["1"] == pytest.approx(maximal_J[-1], rel=1e-6)
+    assert dist["mean"] == pytest.approx(np.mean(maximal_J), rel=1e-6)
+    assert sum(t["masks"] for t in stream["types"]) == exact["n_maximal"]
+    assert min(t["J_min"] for t in stream["types"]) == maximal_J[0]
+    json.dumps(stream, allow_nan=False)
+
+
+def test_maximal_enumeration_of_thirty_groups_matches_brute_force():
+    import itertools
+
+    budget = 26000  # at most four groups fit: 1,240 maximal sets
+    bank = random_bank(COSTS30, seed=3)
+    fitter, results = run_fa_selectors(bank, SEL, budget)
+    stream = MaximalEnumerator().run(fitter, bank, budget, results)
+    brute = []
+    for size in range(1, 5):
+        for combo in itertools.combinations(range(30), size):
+            used = int(COSTS30[list(combo)].sum())
+            if used <= budget and all(used + COSTS30[g] > budget for g in range(30) if g not in combo):
+                brute.append((fitter.score(combo), combo))
+    assert stream["n_maximal"] == len(brute) == 1240
+    brute.sort()
+    assert stream["best_maximal"]["groups"] == [bank.group_ids[g] for g in brute[0][1]]
+    for name, res in results.items():
+        J = fitter.score([bank.group_ids.index(g) for g in res.group_ids])
+        rank = 1 + sum(b < J - 1e-9 * fitter.J_empty for b, _ in brute)
+        assert stream["methods"][name]["rank_maximal"] == rank, name
+
+
+def test_maximal_enumeration_does_not_depend_on_the_workers():
+    bank = random_bank([3, 5, 7, 3, 5, 3, 7, 5, 3, 4, 6, 4], seed=5)
+    fitter, results = run_fa_selectors(bank, SEL, 18)
+    one = MaximalEnumerator(workers=1).run(fitter, bank, 18, results)
+    two = MaximalEnumerator(workers=2).run(fitter, bank, 18, results)
+    assert json.dumps(one, sort_keys=True) == json.dumps(two, sort_keys=True)
 
 
 def test_resolve_probe_seeds():

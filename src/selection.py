@@ -8,9 +8,14 @@ No model is loaded. Never reads checkpoint-validation or test labels.
         [--gradient-scores runs/probes/force_gradient.json]
         [--random-manifest experiments/random_lora/mask_manifest.json]
         [--seeds 41] [--config configs/adapter_selection_30g_L1000.yaml]
+        [--workers 8] [--enumeration all | reported | none]
 
-With more than ENUMERATION_MAX_GROUPS groups (the 30-group config) the exact enumeration,
-ranks among maximal sets and the maximal_uniform Random masks are unavailable.
+Diagnostic enumeration (enumeration.json; --enumeration reported skips it for the upper-bound
+sensitivity fits, none skips it): up to ENUMERATION_MAX_GROUPS groups, J(S) of every feasible
+subset (ExactEnumerator). Beyond (the 30-group config), J(S) of every inclusion-maximal
+feasible set, streamed over --workers processes (MaximalEnumerator; 75,988,930 sets, about
+3 CPU-hours and 0.7 GB per enumeration). RandomMaskSampler's maximal_uniform masks still need
+K <= ENUMERATION_MAX_GROUPS; src.random_masks draws them for more groups.
 
 Notation (IDL §4.2): r = DFT label - aligned U0 prediction (one row per energy and per
 force component), q_g = response of group g's probe, D = diag(d) the Eq. 2 row weights,
@@ -35,7 +40,10 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import os
 import random
+import sys
+import time
 from abc import ABC, abstractmethod
 from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
@@ -44,6 +52,7 @@ from pathlib import Path
 import numpy as np
 
 from .objective import TargetStack
+from .random_masks import cost_classes, maximal_types
 
 DEV_SUBSET = "selector_dev"
 BOUND_TOL = 1e-9  # a* this close (relative) to 0 or the upper bound counts as sitting on it
@@ -194,6 +203,16 @@ def _box_ridge_solve(G: np.ndarray, h: np.ndarray, upper: float = 1.0) -> np.nda
     return np.clip(lsq_linear(M, c, bounds=(0.0, upper), method="bvls").x, 0.0, upper)
 
 
+def _fit_and_score(G, h, Gd, hd, J_empty, lam, upper, idx: list[int]) -> tuple[np.ndarray, float]:
+    """a*_S (Eq. 5 on the fit set) and J(S) (selector_dev) for the sorted group indices idx.
+    The one implementation of both: JointResidualFitter and the MaximalEnumerator workers."""
+    if not idx:
+        return np.zeros(0), J_empty
+    a = _box_ridge_solve(G[np.ix_(idx, idx)] + lam * np.eye(len(idx)), h[idx], upper)
+    J = J_empty - 2 * hd[idx] @ a + a @ Gd[np.ix_(idx, idx)] @ a
+    return a, max(float(J), 0.0)
+
+
 class JointResidualFitter:
     """Eq. (5) on the fit set, then J(S) on the selector-development subset.
 
@@ -220,17 +239,15 @@ class JointResidualFitter:
         self.group_ids = list(bank.group_ids)
         self._cache: dict[frozenset, tuple[np.ndarray, float]] = {}
 
+    @property
+    def kernel(self) -> tuple:
+        """The arguments of _fit_and_score before idx: all a fit or a score needs."""
+        return self.G, self.h, self.Gd, self.hd, self.J_empty, self.lam, self.upper
+
     def _solve(self, S) -> tuple[np.ndarray, float]:
         key = frozenset(int(g) for g in S)
         if key not in self._cache:
-            idx = sorted(key)
-            if not idx:
-                self._cache[key] = (np.zeros(0), self.J_empty)
-            else:
-                G = self.G[np.ix_(idx, idx)] + self.lam * np.eye(len(idx))
-                a = _box_ridge_solve(G, self.h[idx], self.upper)
-                J = self.J_empty - 2 * self.hd[idx] @ a + a @ self.Gd[np.ix_(idx, idx)] @ a
-                self._cache[key] = (a, max(float(J), 0.0))
+            self._cache[key] = _fit_and_score(*self.kernel, sorted(key))
         return self._cache[key]
 
     def fit(self, S) -> np.ndarray:
@@ -642,6 +659,174 @@ class ExactEnumerator:
                 "methods": methods, "table": table}
 
 
+_ENUM_STATE: dict | None = None  # per MaximalEnumerator worker: the fitter's kernel and the types
+QUANTILES = (0.0, 0.001, 0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99, 1.0)
+
+
+def _enum_init(state: dict | None) -> None:
+    global _ENUM_STATE
+    _ENUM_STATE = state
+
+
+def _enum_task(task) -> dict:
+    """J(S) for the maximal sets of one type whose first cost class holds the groups `head`."""
+    task_id, t, head = task
+    st = _ENUM_STATE
+    counts = st["types"][t]
+    combos, values = [], []
+    for parts in itertools.product(*(itertools.combinations(members, k)
+                                     for members, k in zip(st["classes"][1:], counts[1:]))):
+        idx = sorted(head + tuple(g for part in parts for g in part))
+        combos.append(tuple(idx))
+        values.append(_fit_and_score(*st["kernel"], idx)[1])
+    J = np.array(values)
+    near = np.flatnonzero(J <= J.min() + st["tol"])  # every candidate for the best, with ties
+    k = min(st["top"], len(J))
+    top = np.argpartition(J, k - 1)[:k]
+    return {"task": task_id, "type": t, "J": J,
+            "better": (J[:, None] < st["thresholds"][None, :]).sum(axis=0),
+            "near": [(float(J[i]), combos[i]) for i in near],
+            "top": [(float(J[i]), combos[i]) for i in top]}
+
+
+class _SingleThreadedBLAS:
+    """Worker processes inherit one BLAS thread each (the matrices are at most K x K)."""
+
+    KEYS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+
+    def __enter__(self):
+        self.saved = {k: os.environ.get(k) for k in self.KEYS}
+        os.environ.update({k: "1" for k in self.KEYS})
+
+    def __exit__(self, *exc):
+        for k, v in self.saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+class MaximalEnumerator:
+    """Diagnostic only, any K: J(S) for every inclusion-maximal feasible set, streamed.
+
+    For many groups (the thirty-group config) the full table of ExactEnumerator does not
+    fit in memory. Groups of equal cost are interchangeable for feasibility, so the maximal
+    sets are listed by type (groups per cost class, src.random_masks.maximal_types) instead
+    of walking all 2^K subsets: 75,988,930 sets in 41 types for thirty groups. One task is a
+    type plus its groups from the first cost class; it returns J of its sets (kept as one
+    float32 per set, for the distribution), how many beat each method by more than the tie
+    tolerance, its sets within the tolerance of its best, and its `top` best sets. Nothing
+    is cached. Every J comes from _fit_and_score, as in JointResidualFitter; ties for the
+    best set are broken as in ExactEnumerator. The result does not depend on `workers`.
+    """
+
+    def __init__(self, workers: int = 1, top: int = 20, progress: bool = False):
+        self.workers, self.top, self.progress = max(1, int(workers)), int(top), progress
+
+    def _map(self, state, tasks):
+        if self.workers == 1:
+            _enum_init(state)
+            try:
+                yield from map(_enum_task, tasks)
+            finally:
+                _enum_init(None)
+            return
+        import multiprocessing
+
+        chunk = max(1, len(tasks) // (16 * self.workers))
+        with _SingleThreadedBLAS():
+            pool = multiprocessing.get_context("spawn").Pool(self.workers, _enum_init, (state,))
+        with pool:
+            yield from pool.imap_unordered(_enum_task, tasks, chunksize=chunk)
+
+    def run(self, fitter: JointResidualFitter, bank: ResponseBank, budget: int,
+            results: dict[str, SelectionResult]) -> dict:
+        K, cost = len(bank.group_ids), np.asarray(bank.cost)
+        classes = cost_classes(list(range(K)), {g: int(cost[g]) for g in range(K)})
+        types = maximal_types(classes, budget)
+        members = [m for _, m in classes]
+        n = sum(t.masks for t in types)
+        if n == 0:
+            raise ValueError("No group fits the budget")
+        tol = TIE_RTOL * fitter.J_empty
+        names = list(results)
+        chosen = {name: [bank.group_ids.index(g) for g in results[name].group_ids] for name in names}
+        method_J = {name: fitter.score(chosen[name]) for name in names}
+
+        tasks, offsets, start = [], [], 0
+        for t, mt in enumerate(types):
+            size = math.prod(math.comb(len(m), k) for m, k in zip(members[1:], mt.counts[1:]))
+            for head in itertools.combinations(members[0], mt.counts[0]):
+                tasks.append((len(tasks), t, head))
+                offsets.append(start)
+                start += size
+        assert start == n
+        state = {"kernel": fitter.kernel, "classes": members, "types": [t.counts for t in types],
+                 "tol": tol, "top": self.top,
+                 "thresholds": np.array([method_J[name] - tol for name in names])}
+
+        J_all = np.empty(n, dtype=np.float32)
+        better = np.zeros(len(names), dtype=np.int64)
+        near, top, lowest = [], [], math.inf  # near: candidates within tol of the lowest J so far
+        per_type = [{"n": 0, "sums": [], "min": math.inf} for _ in types]  # fsum: any task order
+        done, clock, shown = 0, time.monotonic(), 0
+        for out in self._map(state, tasks):
+            J = out["J"]
+            J_all[offsets[out["task"]]:offsets[out["task"]] + len(J)] = J
+            better += out["better"]
+            lowest = min(lowest, float(J.min()))
+            near = [x for x in near + out["near"] if x[0] <= lowest + tol]
+            top = sorted(top + out["top"])[:self.top]
+            s = per_type[out["type"]]
+            s["n"], s["min"] = s["n"] + len(J), min(s["min"], float(J.min()))
+            s["sums"].append(float(J.sum()))
+            done += len(J)
+            if self.progress and (done * 20 // n > shown or done == n):
+                shown = done * 20 // n
+                print(f"maximal-set enumeration: {done:,} / {n:,} ({100 * done / n:.0f}%), "
+                      f"{(time.monotonic() - clock) / 60:.1f} min", file=sys.stderr, flush=True)
+        assert done == n
+
+        def row(combo):
+            idx = list(combo)
+            return {"groups": [bank.group_ids[g] for g in idx], "params": int(cost[idx].sum()),
+                    "J": fitter.score(idx), "maximal": True, "coefficients": fitter.coefficients(idx),
+                    "a_sq_norm": fitter.coef_norm(idx)}
+
+        tied = sorted({c for _, c in near})
+        best = row(min(tied, key=lambda c: (int(cost[list(c)].sum()), fitter.coef_norm(c), c)))
+        best["tied"] = len(tied)
+
+        methods = {}
+        for i, name in enumerate(names):
+            S, total = chosen[name], int(cost[chosen[name]].sum())
+            methods[name] = {
+                "groups": results[name].group_ids, "J": method_J[name],
+                "maximal": total <= budget and all(total + cost[g] > budget for g in range(K) if g not in S),
+                "rank_maximal": 1 + int(better[i]), "fraction_better": int(better[i]) / n,
+                "regret_maximal": method_J[name] - best["J"]}
+        counts, edges = np.histogram(J_all, bins=100)
+        quantiles = np.quantile(J_all, QUANTILES)
+        return {
+            "scope": "inclusion-maximal feasible sets only", "budget": int(budget),
+            "J_empty": fitter.J_empty, "coefficient_upper_bound": fitter.upper_bound,
+            "n_maximal": n,
+            "cost_classes": [{"cost": c, "groups": [bank.group_ids[g] for g in m]} for c, m in classes],
+            "best_maximal": best,
+            "top_maximal": [{"groups": [bank.group_ids[g] for g in c], "params": int(cost[list(c)].sum()),
+                             "J": J} for J, c in top],
+            "methods": methods,
+            "types": [{"counts": list(t.counts), "params": t.params, "masks": t.masks,
+                       "J_min": s["min"], "J_mean": math.fsum(s["sums"]) / s["n"]}
+                      for t, s in zip(types, per_type)],
+            "distribution": {
+                "note": "J over all maximal sets, stored as float32",
+                "mean": float(J_all.mean(dtype=np.float64)),
+                "quantiles": {f"{q:g}": float(v) for q, v in zip(QUANTILES, quantiles)},
+                "histogram": {"edges": edges.astype(float).tolist(), "counts": counts.tolist()}},
+        }
+
+
 def run_fa_selectors(bank, sel_cfg, budget) -> tuple[JointResidualFitter, dict[str, SelectionResult]]:
     """sel_cfg: config selection; a missing coefficient_upper_bound means 1 (as run) and a
     missing prune_zero_coefficients means FA-JOINT-prune is not run."""
@@ -694,6 +879,12 @@ def main(argv=None) -> None:
     parser.add_argument("--seeds", nargs="+", type=int,
                         help="probe seeds to use (default: probe.seeds); must include probe.seeds[0], "
                              "e.g. --seeds 41 before the seed-42 probes exist")
+    parser.add_argument("--enumeration", choices=("all", "reported", "none"), default="all",
+                        help="diagnostic enumeration for the reported selection and each upper-bound "
+                             "sensitivity fit (all), the reported selection only, or none")
+    parser.add_argument("--workers", type=int, default=os.cpu_count() or 1,
+                        help="processes for the maximal-set enumeration of more than "
+                             f"{ENUMERATION_MAX_GROUPS} groups (default: every CPU)")
     args = parser.parse_args(argv)
 
     cfg = yaml.safe_load(args.config.read_text())
@@ -703,7 +894,13 @@ def main(argv=None) -> None:
     seeds = resolve_probe_seeds(config_seeds, args.seeds)
     fit_sets = [tuple(f) for f in sel["fit_sets"]]
     groups = list(cfg["adapters"]["groups"])
-    enumerable = len(groups) <= ENUMERATION_MAX_GROUPS  # else no enumeration.json, no ranks
+    exact = len(groups) <= ENUMERATION_MAX_GROUPS  # every feasible subset; else maximal sets only
+
+    def enumerate_sets(fitter, bank, results) -> dict:
+        if exact:
+            return ExactEnumerator().run(fitter, bank, budget, results)
+        return MaximalEnumerator(args.workers, progress=True).run(fitter, bank, budget, results)
+
     mask_method = sel.get("random_mask_method", "maximal_uniform")
     if tuple(sel.get("tie_break", TIE_BREAK)) != TIE_BREAK:
         raise ValueError(f"selection.tie_break must be {list(TIE_BREAK)} (implemented order)")
@@ -753,7 +950,7 @@ def main(argv=None) -> None:
     add_random(results, fitter, bank)
     for name, res in results.items():
         res.to_json(out / f"{name}.json")
-    enumeration = ExactEnumerator().run(fitter, bank, budget, results) if enumerable else None
+    enumeration = enumerate_sets(fitter, bank, results) if args.enumeration != "none" else None
     if enumeration:
         (out / "enumeration.json").write_text(json.dumps(enumeration, indent=2) + "\n")
 
@@ -798,8 +995,8 @@ def main(argv=None) -> None:
                 "J_selector_dev": {name: res.J_selector_dev for name, res in alt.items()},
                 "bound_hits": {name: bound_hits(res.coefficients, alt_fitter.upper_bound)
                                for name, res in alt.items() if name.startswith("FA-")}})
-            if enumerable:
-                alt_enum = ExactEnumerator().run(alt_fitter, alt_bank, budget, alt)
+            if args.enumeration == "all":
+                alt_enum = enumerate_sets(alt_fitter, alt_bank, alt)
                 (out / "sensitivity" / sub / "enumeration.json").write_text(json.dumps(alt_enum, indent=2) + "\n")
                 entry["rank_maximal"] = {name: m["rank_maximal"] for name, m in alt_enum["methods"].items()}
                 entry["best_maximal"] = alt_enum["best_maximal"]["groups"]
@@ -810,7 +1007,9 @@ def main(argv=None) -> None:
         "budget": budget, "probe_seed": seeds[0], "fit_set": list(fit_sets[0]),
         "probe_seeds_used": seeds,
         "probe_seeds_skipped": [s for s in config_seeds if s not in seeds],  # stability not checked
-        "n_groups": len(groups), "enumerated": enumerable,
+        "n_groups": len(groups), "enumerated": enumeration is not None,
+        "enumeration_scope": None if enumeration is None else (
+            "all feasible sets" if exact else "inclusion-maximal sets"),
         "J_empty": fitter.J_empty, "ridge_lambda_effective": fitter.lam,
         "coefficient_upper_bound": fitter.upper_bound,
         "methods": {name: {"groups": res.group_ids, "params": res.total_params,
