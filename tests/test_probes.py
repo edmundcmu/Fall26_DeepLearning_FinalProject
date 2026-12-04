@@ -117,6 +117,47 @@ def test_response_bank_loads_probe_directory(setup):
         ResponseBank.load(out, objective, 42, ("probe_pool",), datasets, list(GROUPS))
 
 
+def test_selection_main_checks_protocol_and_seeds_before_writing(setup, monkeypatch, tmp_path_factory):
+    import yaml
+
+    from src.random_masks import protocol_sha256
+    from src.selection import main
+
+    _, objective, cal, datasets, _, runner, probes = setup
+    runner.run_all(list(GROUPS), [41])  # seed 42 still "running"
+    sel = {"parameter_budget": 5, "ridge_lambda": 1e-3, "stop_policy": "fill_budget",
+           "fit_sets": [["probe_pool"]], "bootstrap_resamples": 3, "bootstrap_seed": 0,
+           "random_mask_seed": 0, "n_random_masks": 1}
+    cfg = {"data": {"split": "fake"}, "model": {"checkpoint": "fake"}, "objective": {"fake": True},
+           "adapters": {"groups": {g: [] for g in GROUPS}}, "probe": PROBE_CFG, "selection": sel}
+    work = tmp_path_factory.mktemp("selection")
+    (work / "cfg.yaml").write_text(yaml.safe_dump(cfg))
+    (work / "longer.yaml").write_text(yaml.safe_dump({**cfg, "probe": {**PROBE_CFG, "steps": 7}}))
+    protocol = protocol_sha256(yaml.safe_load((work / "cfg.yaml").read_text()))
+    (probes / "manifest.json").write_text(json.dumps(  # as src.probes main() writes it
+        {"protocol_sha256": protocol, "groups": list(GROUPS), "probe": PROBE_CFG}))
+    monkeypatch.setattr("src.data.load_datasets", lambda names: {n: datasets[n] for n in names})
+    monkeypatch.setattr("src.objective.objective_from_config", lambda section: (objective, cal))
+
+    def run(config, out, *extra):
+        main(["--config", str(work / config), "--probes", str(probes), "--out", str(work / out), *extra])
+
+    with pytest.raises(ValueError, match="probe.steps: probes 6, config 7"):
+        run("longer.yaml", "a")  # probes of another protocol
+    with pytest.raises(FileNotFoundError, match="seed 42.*--seeds 41"):
+        run("cfg.yaml", "b")  # config seeds [41, 42], seed 42 not probed yet
+    assert not (work / "a").exists() and not (work / "b").exists()  # refused before writing
+
+    run("cfg.yaml", "c", "--seeds", "41")
+    summary = json.loads((work / "c/summary.json").read_text())
+    assert summary["probe_protocol_sha256"] == protocol and summary["probe_steps"] == 6
+    assert summary["probe_seeds_skipped"] == [42] and (work / "c/FA-JOINT.json").exists()
+    assert summary["enumeration_mode"] == "all" and (work / "c/enumeration.json").exists()  # auto, 3 groups
+    (probes / "manifest.json").unlink()
+    with pytest.raises(FileNotFoundError, match="manifest.json"):
+        run("cfg.yaml", "d", "--seeds", "41")
+
+
 def test_force_gradient_scores_every_group(setup):
     model, objective, _, datasets, _, _, _ = setup
     scores = ForceGradientScorer(model, objective, seed=41, cost_normalized=True).score(

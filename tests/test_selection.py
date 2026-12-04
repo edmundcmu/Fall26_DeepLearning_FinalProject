@@ -16,9 +16,10 @@ from src.objective import ROW_E, ROW_F_CU, ROW_F_H, SpeciesBalancedObjective, Ta
 from src.selection import (ENUMERATION_MAX_GROUPS, TIE_BREAK, ExactEnumerator,  # noqa: E402
                            GradientRankSelector, GreedyForwardSelector, IndependentSelector,
                            JointResidualFitter, MaximalEnumerator, PrunedGreedySelector, RandomMaskSampler,
-                           ResponseBank, SelectionResult, bootstrap, bound_hits, feasible,
-                           load_random_masks, maximal_feasible_sets, random_results,
-                           resolve_probe_seeds, run_fa_selectors)
+                           ResponseBank, SelectionResult, bootstrap, bound_hits,
+                           check_selection_config, feasible, load_random_masks,
+                           maximal_feasible_sets, random_results, resolve_probe_seeds,
+                           run_fa_selectors)
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = ["R_early", "R_late", "S_early", "S_late", "A_early", "A_late"]  # config order
@@ -557,10 +558,63 @@ def test_config_selection_section_is_usable():
     assert cfg["probe"]["steps"] == 50  # v1 as run; longer probes have their own config files
 
 
-def test_30_group_config_differs_only_in_groups_and_random_masks():
+@pytest.mark.parametrize("name", sorted(p.name for p in (ROOT / "configs").glob("adapter_selection*.yaml")))
+def test_every_selection_config_is_accepted(name):
+    # src.selection main() refuses a selection section it would not run as written (e.g. the
+    # v2 file kept tie_break [cost, group_order] after the code moved to three keys)
+    import yaml
+
+    sel = yaml.safe_load((ROOT / "configs" / name).read_text())["selection"]
+    check_selection_config(sel)
+    run_fa_selectors(toy_bank(), sel, 2)  # every key the selectors read exists
+
+
+def test_default_experiment_is_thirty_groups_with_a_up_to_10():
+    import yaml
+
+    from src.data import DEFAULT_CONFIG
+
+    assert DEFAULT_CONFIG == ROOT / "configs/adapter_selection_30g_L1000.yaml"
+    cfg = yaml.safe_load(DEFAULT_CONFIG.read_text())
+    assert list(cfg["adapters"]["groups"]) == GROUPS30 and cfg["probe"]["steps"] == 1000
+    assert cfg["selection"]["coefficient_upper_bound"] == 10.0
+    # every CLI defaults --config to it (the six-group protocols need --config explicitly)
+    for module in ("data", "probes", "selection", "random_masks", "train", "evaluate", "additivity",
+                   "LoRA/__main__"):
+        source = (ROOT / "src" / f"{module}.py").read_text()
+        assert 'add_argument("--config"' in source and "default=DEFAULT_CONFIG" in source, module
+        assert 'configs/adapter_selection.yaml"' not in source, module
+    suite = (ROOT / "scripts/run_suite.sh").read_text()
+    assert "default_config=configs/adapter_selection_30g_L1000.yaml" in suite
+
+
+def test_enumeration_auto_is_everything_for_six_groups_reported_for_thirty():
+    from src.selection import resolve_enumeration
+
+    assert resolve_enumeration("auto", 6) == "all"            # exact, seconds
+    assert resolve_enumeration("auto", ENUMERATION_MAX_GROUPS) == "all"
+    assert resolve_enumeration("auto", 30) == "reported"      # one maximal-set enumeration
+    for mode in ("all", "reported", "none"):
+        assert resolve_enumeration(mode, 30) == mode == resolve_enumeration(mode, 6)
+    with pytest.raises(ValueError):
+        resolve_enumeration("some", 6)
+
+
+def test_check_selection_config_refuses_what_the_code_does_not_implement():
+    with pytest.raises(ValueError, match="tie_break"):
+        check_selection_config({"tie_break": ["cost", "group_order"]})
+    with pytest.raises(ValueError, match="random_mask_method"):
+        check_selection_config({"random_mask_method": "uniform"})
+    with pytest.raises(ValueError, match="positive"):
+        check_selection_config({"coefficient_upper_bound_sensitivity": [10.0, 0.0]})
+    assert check_selection_config({"coefficient_upper_bound_sensitivity": [10.0, None]}) == [10.0, None]
+    assert check_selection_config({}) == []  # absent keys: the defaults as run
+
+
+def test_30_group_config_differs_only_in_groups_random_masks_and_bound():
     """adapter_selection_30g_L1000.yaml: every section but adapters / selection is v2's
-    (1000-update probes); adapters and selection are the main config's except the groups and
-    the Random LoRA seed and count."""
+    (1000-update probes); adapters and selection are the main config's except the groups,
+    the Random LoRA seed and count, and the Eq. 5 upper bound (10; 1 is a sensitivity)."""
     import yaml
 
     def load(name):
@@ -578,9 +632,11 @@ def test_30_group_config_differs_only_in_groups_and_random_masks():
         return {k: v for k, v in d.items() if k not in keys}
 
     assert drop(alt["adapters"], "groups") == drop(main["adapters"], "groups")
-    random_draw = ("random_mask_seed", "n_random_masks")
-    assert drop(alt["selection"], *random_draw) == drop(main["selection"], *random_draw)
-    assert [alt["selection"][k] for k in random_draw] == [20261203, 3]
+    own = ("random_mask_seed", "n_random_masks", "coefficient_upper_bound",
+           "coefficient_upper_bound_sensitivity")
+    assert drop(alt["selection"], *own) == drop(main["selection"], *own)
+    assert [alt["selection"][k] for k in own] == [20261203, 3, 10.0, [1.0, None]]
+    assert main["selection"]["coefficient_upper_bound"] == 1.0  # six groups: as run
     assert list(alt["adapters"]["groups"]) == GROUPS30
     for old, patterns in main["adapters"]["groups"].items():  # R_early = R0..R4, block by block
         role, half = old.split("_")

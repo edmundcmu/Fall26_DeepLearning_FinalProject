@@ -226,10 +226,12 @@ def main(argv=None) -> None:
 
     import yaml
 
+    from .data import DEFAULT_CONFIG
     from .utils.runtime import file_sha256, git_commit
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG,
+                        help="default: src.data.DEFAULT_CONFIG (thirty groups)")
     parser.add_argument("--costs", type=Path, required=True, help="manifest.json written by src.probes")
     parser.add_argument("--out", type=Path, required=True, help="new directory for the masks")
     parser.add_argument("--method", choices=METHODS,

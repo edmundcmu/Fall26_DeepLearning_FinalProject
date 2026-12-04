@@ -2,19 +2,22 @@
 
 Inputs: the probe directory written by probes.py (u0.npz, <group>_seed<seed>/response.npz
 and record.json), the DFT labels of the same frames (src.data) and the shared objective.
-No model is loaded. Never reads checkpoint-validation or test labels.
+No model is loaded. Never reads checkpoint-validation or test labels. The probes must have
+been run under --config's protocol (manifest.json protocol_sha256; check_probe_protocol),
+and every probe the run needs is loaded before anything is written to --out.
 
     python -m src.selection --probes runs/probes --out runs/selection
         [--gradient-scores runs/probes/force_gradient.json]
-        [--random-manifest experiments/random_lora/mask_manifest.json [more manifests]]
-        [--seeds 41] [--config configs/adapter_selection_30g_L1000.yaml]
-        [--workers 8] [--enumeration all | reported | none]
+        [--random-manifest <masks>/mask_manifest.json [more manifests]]
+        [--seeds 41] [--config configs/adapter_selection.yaml]   (default: src.data.DEFAULT_CONFIG,
+        [--workers 8] [--enumeration auto | all | reported | none]  thirty groups, a <= 10)
 
-Diagnostic enumeration (enumeration.json; --enumeration reported skips it for the upper-bound
-sensitivity fits, none skips it): up to ENUMERATION_MAX_GROUPS groups, J(S) of every feasible
-subset (ExactEnumerator). Beyond (the 30-group config), J(S) of every inclusion-maximal
-feasible set, streamed over --workers processes (MaximalEnumerator; 75,988,930 sets, about
-3 CPU-hours and 0.7 GB per enumeration).
+Diagnostic enumeration (enumeration.json): up to ENUMERATION_MAX_GROUPS groups, J(S) of every
+feasible subset (ExactEnumerator, seconds). Beyond (the 30-group config), J(S) of every
+inclusion-maximal feasible set, streamed over --workers processes (MaximalEnumerator;
+75,988,930 sets, several CPU-hours and 0.7 GB per enumeration). --enumeration all: the
+reported selection and each upper-bound sensitivity fit; reported: the reported selection
+only; none: skipped; auto (default): all up to ENUMERATION_MAX_GROUPS groups, reported beyond.
 
 Random masks (--random-manifest, one or more): RandomMaskSampler.predeclare manifests (six
 groups) or src.random_masks ones (any number of groups; maximal_uniform Random_0k or
@@ -56,13 +59,14 @@ from pathlib import Path
 import numpy as np
 
 from .objective import TargetStack
-from .random_masks import cost_classes, maximal_types
+from .random_masks import cost_classes, maximal_types, protocol_sha256
 
 DEV_SUBSET = "selector_dev"
 BOUND_TOL = 1e-9  # a* this close (relative) to 0 or the upper bound counts as sitting on it
 TIE_RTOL = 1e-9   # values this close (relative to their scale) are equal: rounding, not data
 TIE_BREAK = ("cost", "coefficient_norm", "group_order")  # must match config selection.tie_break
 ENUMERATION_MAX_GROUPS = 16  # 2^K subsets: exact enumeration / maximal-set listing only up to here
+ENUMERATION_MODES = ("auto", "all", "reported", "none")  # src.selection --enumeration
 RANDOM_MASK_METHODS = ("maximal_uniform", "random_order_fill")  # config selection.random_mask_method
 
 
@@ -84,6 +88,17 @@ def resolve_probe_seeds(config_seeds, requested=None) -> list[int]:
     return [s for s in config_seeds if s in requested]
 
 
+def resolve_enumeration(mode: str, n_groups: int) -> str:
+    """--enumeration -> all | reported | none. auto: all while the exact enumeration is cheap
+    (n_groups <= ENUMERATION_MAX_GROUPS, seconds); beyond, reported only, since each
+    maximal-set enumeration of thirty groups takes CPU-hours."""
+    if mode not in ENUMERATION_MODES:
+        raise ValueError(f"--enumeration must be one of {ENUMERATION_MODES}")
+    if mode != "auto":
+        return mode
+    return "all" if n_groups <= ENUMERATION_MAX_GROUPS else "reported"
+
+
 def coefficient_upper_bound(value) -> float:
     """Config selection.coefficient_upper_bound -> the numeric bound; null means none."""
     if value is None:
@@ -92,6 +107,42 @@ def coefficient_upper_bound(value) -> float:
     if not value > 0:
         raise ValueError("coefficient_upper_bound must be positive or null")
     return value
+
+
+def check_selection_config(sel: dict) -> list:
+    """Refuse a config selection section that src.selection would not run as written (the
+    tests apply this to every configs/adapter_selection*.yaml). Returns the upper-bound
+    sensitivity values (selection.coefficient_upper_bound_sensitivity)."""
+    if sel.get("random_mask_method", "maximal_uniform") not in RANDOM_MASK_METHODS:
+        raise ValueError(f"selection.random_mask_method must be one of {RANDOM_MASK_METHODS}")
+    if tuple(sel.get("tie_break", TIE_BREAK)) != TIE_BREAK:
+        raise ValueError(f"selection.tie_break must be {list(TIE_BREAK)} (implemented order)")
+    coefficient_upper_bound(sel.get("coefficient_upper_bound", 1.0))
+    bound_variants = list(sel.get("coefficient_upper_bound_sensitivity") or [])
+    for ub in bound_variants:
+        coefficient_upper_bound(ub)
+    return bound_variants
+
+
+def check_probe_protocol(probe_dir, cfg: dict) -> str:
+    """Refuse probes run under another protocol than cfg: src.probes hashes the data, model,
+    objective, adapters and probe sections into <probe_dir>/manifest.json (e.g. 50-update
+    probes read with a 1000-update config). The selection section is not part of it. Returns
+    the protocol hash."""
+    path = Path(probe_dir) / "manifest.json"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is missing: not a src.probes output directory")
+    manifest = json.loads(path.read_text())
+    expected = protocol_sha256(cfg)
+    if manifest.get("protocol_sha256") != expected:
+        ran = manifest.get("probe", {})
+        diff = [f"probe.{k}: probes {ran.get(k)!r}, config {cfg['probe'].get(k)!r}"
+                for k in sorted(set(ran) | set(cfg["probe"])) if ran.get(k) != cfg["probe"].get(k)]
+        if manifest.get("groups") != list(cfg["adapters"]["groups"]):
+            diff.append("adapter groups")
+        raise ValueError(f"{probe_dir} was probed under another protocol than this config ("
+                         + ("; ".join(diff) or "data / model / objective / adapters sections") + ")")
+    return expected
 
 
 @dataclass
@@ -921,11 +972,11 @@ def main(argv=None) -> None:
 
     import yaml
 
-    from .data import REPO_ROOT, load_datasets
+    from .data import DEFAULT_CONFIG, load_datasets
     from .objective import objective_from_config
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--config", type=Path, default=REPO_ROOT / "configs/adapter_selection.yaml")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--probes", type=Path, required=True, help="probes.py output directory")
     parser.add_argument("--out", type=Path, required=True, help="new directory for the results")
     parser.add_argument("--gradient-scores", type=Path, help="force_gradient.json from probes.py")
@@ -935,9 +986,11 @@ def main(argv=None) -> None:
     parser.add_argument("--seeds", nargs="+", type=int,
                         help="probe seeds to use (default: probe.seeds); must include probe.seeds[0], "
                              "e.g. --seeds 41 before the seed-42 probes exist")
-    parser.add_argument("--enumeration", choices=("all", "reported", "none"), default="all",
+    parser.add_argument("--enumeration", choices=ENUMERATION_MODES, default="auto",
                         help="diagnostic enumeration for the reported selection and each upper-bound "
-                             "sensitivity fit (all), the reported selection only, or none")
+                             "sensitivity fit (all), the reported selection only, or none; auto: all "
+                             f"up to {ENUMERATION_MAX_GROUPS} groups (seconds), reported beyond "
+                             "(CPU-hours each)")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1,
                         help="processes for the maximal-set enumeration of more than "
                              f"{ENUMERATION_MAX_GROUPS} groups (default: every CPU)")
@@ -951,26 +1004,20 @@ def main(argv=None) -> None:
     fit_sets = [tuple(f) for f in sel["fit_sets"]]
     groups = list(cfg["adapters"]["groups"])
     exact = len(groups) <= ENUMERATION_MAX_GROUPS  # every feasible subset; else maximal sets only
+    enumeration_mode = resolve_enumeration(args.enumeration, len(groups))
 
     def enumerate_sets(fitter, bank, results) -> dict:
         if exact:
             return ExactEnumerator().run(fitter, bank, budget, results)
         return MaximalEnumerator(args.workers, progress=True).run(fitter, bank, budget, results)
 
-    if sel.get("random_mask_method", "maximal_uniform") not in RANDOM_MASK_METHODS:
-        raise ValueError(f"selection.random_mask_method must be one of {RANDOM_MASK_METHODS}")
-    if tuple(sel.get("tie_break", TIE_BREAK)) != TIE_BREAK:
-        raise ValueError(f"selection.tie_break must be {list(TIE_BREAK)} (implemented order)")
-    coefficient_upper_bound(sel.get("coefficient_upper_bound", 1.0))
-    bound_variants = list(sel.get("coefficient_upper_bound_sensitivity") or [])
-    for ub in bound_variants:
-        coefficient_upper_bound(ub)
-    objective, _ = objective_from_config(cfg["objective"])
-    datasets = load_datasets(sorted({n for f in fit_sets for n in f} | {DEV_SUBSET}))
-
+    bound_variants = check_selection_config(sel)
+    protocol = check_probe_protocol(args.probes, cfg)
     out = args.out
     if out.exists():
         raise FileExistsError(f"{out} exists; selections are never overwritten")
+    objective, _ = objective_from_config(cfg["objective"])
+    datasets = load_datasets(sorted({n for f in fit_sets for n in f} | {DEV_SUBSET}))
 
     banks = {}
 
@@ -978,6 +1025,20 @@ def main(argv=None) -> None:
         if (seed, fs) not in banks:
             banks[seed, fs] = ResponseBank.load(args.probes, objective, seed, fs, datasets, groups)
         return banks[seed, fs]
+
+    # Every probe and input the run reads is loaded before anything is written, so a missing
+    # seed (or file) fails here, not after the reported selection is already in --out.
+    try:
+        for seed in seeds:
+            bank_for(seed, fit_sets[0])
+        for fs in fit_sets[1:]:
+            bank_for(seeds[0], fs)
+    except FileNotFoundError as err:
+        raise FileNotFoundError(f"{err}. Nothing was written; probe seeds still running can be "
+                                f"left out with --seeds {seeds[0]}") from None
+    scores = None
+    if args.gradient_scores:
+        scores = {g: v["score"] for g, v in json.loads(args.gradient_scores.read_text())["scores"].items()}
 
     # --- the reported selections: probe seed seeds[0], fit set fit_sets[0] -------------
     bank = bank_for(seeds[0], fit_sets[0])
@@ -988,14 +1049,12 @@ def main(argv=None) -> None:
 
     out.mkdir(parents=True)
     fitter, results = run_fa_selectors(bank, sel, budget)
-    if args.gradient_scores:
-        payload = json.loads(args.gradient_scores.read_text())
-        scores = {g: v["score"] for g, v in payload["scores"].items()}
+    if scores is not None:
         results["Force-Gradient"] = GradientRankSelector(scores, fitter).select(bank, budget)
     add_random(results, fitter, bank)
     for name, res in results.items():
         res.to_json(out / f"{name}.json")
-    enumeration = enumerate_sets(fitter, bank, results) if args.enumeration != "none" else None
+    enumeration = enumerate_sets(fitter, bank, results) if enumeration_mode != "none" else None
     if enumeration:
         (out / "enumeration.json").write_text(json.dumps(enumeration, indent=2) + "\n")
 
@@ -1040,7 +1099,7 @@ def main(argv=None) -> None:
                 "J_selector_dev": {name: res.J_selector_dev for name, res in alt.items()},
                 "bound_hits": {name: bound_hits(res.coefficients, alt_fitter.upper_bound)
                                for name, res in alt.items() if name.startswith("FA-")}})
-            if args.enumeration == "all":
+            if enumeration_mode == "all":
                 alt_enum = enumerate_sets(alt_fitter, alt_bank, alt)
                 (out / "sensitivity" / sub / "enumeration.json").write_text(json.dumps(alt_enum, indent=2) + "\n")
                 entry["rank_maximal"] = {name: m["rank_maximal"] for name, m in alt_enum["methods"].items()}
@@ -1050,9 +1109,11 @@ def main(argv=None) -> None:
     singles = singleton_a(results["FA-Independent"])
     summary = {
         "budget": budget, "probe_seed": seeds[0], "fit_set": list(fit_sets[0]),
+        "probe_protocol_sha256": protocol, "probe_steps": int(cfg["probe"]["steps"]),
         "probe_seeds_used": seeds,
         "probe_seeds_skipped": [s for s in config_seeds if s not in seeds],  # stability not checked
-        "n_groups": len(groups), "enumerated": enumeration is not None,
+        "n_groups": len(groups), "enumeration_mode": enumeration_mode,
+        "enumerated": enumeration is not None,
         "enumeration_scope": None if enumeration is None else (
             "all feasible sets" if exact else "inclusion-maximal sets"),
         "J_empty": fitter.J_empty, "ridge_lambda_effective": fitter.lam,

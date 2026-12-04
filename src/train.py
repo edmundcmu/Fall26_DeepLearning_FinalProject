@@ -404,7 +404,7 @@ def main(argv=None) -> None:
 
     import yaml
 
-    from .data import REPO_ROOT
+    from .data import DEFAULT_CONFIG
 
     parser = argparse.ArgumentParser(prog="python -m src.train",
                                      description="Final fresh training of one adapter mask (IDL §4.2-4.3).")
@@ -419,7 +419,7 @@ def main(argv=None) -> None:
     parser.add_argument("--max-updates", type=int, help="default: final_training.max_updates")
     parser.add_argument("--state-every", type=int, default=50, help="updates between resumable states")
     parser.add_argument("--resume", action="store_true", help="continue from <out>/latest_state.pt")
-    parser.add_argument("--config", type=Path, default=REPO_ROOT / "configs/adapter_selection.yaml")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--device", default=None, help="default: cuda when available")
     args = parser.parse_args(argv)
 

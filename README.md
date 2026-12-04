@@ -19,8 +19,10 @@ src/                      the pipeline, the only project code (run from the repo
   LoRA/                   LoRA adapters: config, sites, layers, model, uma, interface
   utils/                  seeding, device and numeric settings
   analysis/               figures and summaries of finished runs (python -m src.analysis)
-configs/                  locked protocol (adapter_selection.yaml), U0 train calibration, selector
-                          split of the val frames, runs-file template (final_runs.txt)
+configs/                  protocol configs: the default experiment adapter_selection_30g_L1000.yaml
+                          (30 groups, a <= 10), the six-group adapter_selection.yaml (v1) and
+                          adapter_selection_v2_L1000.yaml; U0 train calibration, selector split of
+                          the val frames, runs-file template (final_runs.txt)
 scripts/run_suite.sh      standard runner: trains and evaluates every run of a runs file
 tests/                    pytest suite (python -m pytest)
 experiments/              results, analyses and run records only (no training code)
@@ -46,12 +48,14 @@ cat runs/final_s41/status.txt
 ```
 
 Each run is `python -m src.train` with the locked `final_training` settings, followed by
-`python -m src.evaluate` on checkpoint_val. Only the adapter groups change between methods:
+`python -m src.evaluate` on checkpoint_val. Only the adapter groups change between methods. Every
+command uses the thirty-group protocol (`configs/adapter_selection_30g_L1000.yaml`) unless
+`--config` names another; the six-group Full / Random LoRA runs used `configs/adapter_selection.yaml`:
 
 ```bash
 python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/x/Full_LoRA --groups all
-python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/x/Random_03 \
-    --mask experiments/random_lora/mask_manifest.json --run random_03
+python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/x/Random_01 \
+    --mask experiments/random_lora_30g/Random_01.json
 python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/x/FA-JOINT --mask runs/selection/FA-JOINT.json
 ```
 

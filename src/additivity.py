@@ -599,13 +599,13 @@ def main(argv=None) -> None:
 
     import yaml
 
-    from .data import REPO_ROOT, load_datasets
+    from .data import DEFAULT_CONFIG, load_datasets
     from .LoRA import AdaptedUMA, LoRAConfig
     from .objective import objective_from_config
     from .utils.runtime import file_sha256, git_commit, seed_everything, select_device
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--config", type=Path, default=REPO_ROOT / "configs/adapter_selection.yaml")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--checkpoint", type=Path, help="required unless --report-only")
     parser.add_argument("--probes", type=Path, required=True, help="probes.py output with saved adapters")
     parser.add_argument("--out", type=Path, required=True)

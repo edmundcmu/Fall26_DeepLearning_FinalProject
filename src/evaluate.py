@@ -27,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .data import DATASETS, REPO_ROOT, composition_key
+from .data import DATASETS, DEFAULT_CONFIG, REPO_ROOT, composition_key
 
 BASELINE_COMMON = REPO_ROOT / "experiments/uma_cuh_baseline/scripts/common.py"
 
@@ -101,7 +101,7 @@ def main(argv=None) -> None:
     parser.add_argument("--adapters", type=Path, help="saved adapters (best_adapters.pt); omit for U0")
     parser.add_argument("--dataset", choices=list(DATASETS), default="checkpoint_val")
     parser.add_argument("--output", type=Path, required=True, help="new directory for the results")
-    parser.add_argument("--config", type=Path, default=REPO_ROOT / "configs/adapter_selection.yaml")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--device", default=None, help="default: cuda when available")
     parser.add_argument("--unlock-test", action="store_true")
     parser.add_argument("--selection-record", type=Path, help="frozen decision record; required for test")

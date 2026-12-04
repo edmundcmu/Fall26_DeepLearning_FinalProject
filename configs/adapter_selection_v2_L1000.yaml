@@ -116,7 +116,12 @@ selection:
   stop_policy: fill_budget      # [proposed] same budget use as Random and Full
   infeasible_policy: skip       # [proposed] a group that no longer fits is skipped and the next
                                 #   one is tried, so every selection is an inclusion-maximal set
-  tie_break: [cost, group_order]  # [proposed] equal gain: smaller cost first, then group order
+  # [proposed] gains equal to 1e-9 relative are ties: smaller cost, then smaller ||a*||^2, then
+  #   group order (as v1). Was [cost, group_order] (written before v1 added coefficient_norm on
+  #   2026-12-03), which src.selection refuses. Changed 2026-12-03 after the v2 L1000 selection
+  #   (experiments/protocol_v2_L1000): rerunning it with this rule gives the same set for every
+  #   method; its one tie (A_early vs A_late, both a* = 0) ends with both selected either way.
+  tie_break: [cost, coefficient_norm, group_order]
   report_bound_hits: true       # [proposed] report how many a* sit at 0 or 1; never re-tune on it
   # Predeclared sensitivity analysis of the Eq. 5 fit set (50 / 100 / 150 frames).
   # The reported selection ALWAYS uses the first entry; the others are only reported.
