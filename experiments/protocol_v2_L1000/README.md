@@ -1,6 +1,6 @@
 # Protocol v2: 1,000-update probes
 
-This experiment used commit `293843b` and `configs/adapter_selection_v2_L1000.yaml` on one NVIDIA RTX PRO 6000 Blackwell Server Edition GPU. It ran all six groups for seeds 41 and 42, 1,000 updates each, followed by the Force-Gradient control and the selection command specified in the config. The 12 probe and selection unit tests comprised 18 passing tests.
+This experiment used commit `293843b` and `configs/adapter_selection_v2_L1000.yaml` on one NVIDIA RTX PRO 6000 Blackwell Server Edition GPU. It ran all six groups for seeds 41 and 42, 1,000 updates each, followed by the Force-Gradient control and the selection command specified in the config. The probe and selection unit tests passed (18 tests). 
 
 The checkpoint SHA-256 matched the value pinned in the config. The 12 probe records report 1,000 steps and finite mean training losses; the saved U0 and 12 response arrays were checked for finite numeric values. Selection fits on `probe_pool` and scores on `selector_dev`; no checkpoint-validation or test data were used for model selection.
 
