@@ -1,10 +1,15 @@
 """Random LoRA masks for many adapter groups (IDL Table 2, Random). CPU only.
 
-Random trains n_random_masks distinct masks drawn uniformly from the inclusion-maximal
-feasible masks: group sets within the parameter budget to which no further group can be
-added. That is the population of the six-group Random suite (src.selection.RandomMaskSampler),
-which lists every subset; with thirty groups there are 2^30 subsets, so here the masks are
-drawn without listing them.
+Random trains n_random_masks distinct inclusion-maximal feasible masks: group sets within the
+parameter budget to which no further group can be added. Two predeclared ways to draw them
+(config selection.random_mask_method, or --method), both a valid Random control:
+  maximal_uniform    uniform over the maximal masks, the population of the six-group Random
+                     suite (src.selection.RandomMaskSampler lists every subset; with thirty
+                     groups there are 2^30, so here the masks are drawn without listing them).
+                     Masks are named Random_0k.
+  random_order_fill  src.selection.RandomMaskSampler's: visit the groups in a random order and
+                     add each one that still fits. Maximal, but not uniform: a mask reachable by
+                     more orders is likelier. Masks are named RandomFill_0k.
 
 Groups of equal cost are interchangeable: whether a mask fits the budget, and whether it is
 maximal, depends only on how many groups of each cost it holds (its type). The population is
@@ -14,19 +19,24 @@ rng = random.Random(random_mask_seed):
     k    = rng.randrange(N)                       N = number of maximal masks
     type = the first type whose cumulative mask count exceeds k
     per cost class, rng.sample(the class's groups, the type's count)
-so every maximal mask has probability (masks of its type / N) * prod 1 / C(size, count) = 1 / N.
-Draws repeat until n_random_masks distinct masks are found.
+so every maximal mask has probability (masks of its type / N) * prod 1 / C(size, count) = 1 / N
+(maximal_uniform). Draws repeat until n_random_masks distinct masks are found. The manifest
+lists the population by type for either method.
 
     python -m src.random_masks --config configs/adapter_selection_30g_L1000.yaml \
         --costs <probes out>/manifest.json --out experiments/random_lora_30g [--check]
+    python -m src.random_masks --config configs/adapter_selection_30g_L1000.yaml \
+        --costs <probes out>/manifest.json --out experiments/random_lora_30g_fill \
+        --method random_order_fill
 
 --costs is the manifest.json that src.probes writes before its first probe (the real
 adapters' trainable_params; --u0-only is enough). It holds no probe response.
 
-Output (never overwritten): mask_manifest.json (seed, population, types, masks) and one
-Random_0k.json per mask in the selection-result format that src.train --mask reads; src.train
-checks its parameter count against the model. Draw and commit the masks before any probe
-response of the protocol is inspected. --check draws again and compares with an existing --out.
+Output (never overwritten): mask_manifest.json (method, seed, population, types, masks) and
+one <name>.json per mask in the selection-result format that src.train --mask reads; src.train
+checks its parameter count against the model. src.selection --random-manifest reads the
+manifest, checks that it reproduces and scores its masks. Draw and commit the masks before any
+probe response of the protocol is inspected. --check draws again and compares with --out.
 """
 from __future__ import annotations
 
@@ -40,10 +50,19 @@ from pathlib import Path
 
 MAX_TYPES = 10**6  # candidate types to scan; prod(class size + 1)
 
-ALGORITHM = ("uniform over inclusion-maximal feasible masks: k = random.Random(seed).randrange(N), "
-             "the type (groups per cost class) whose cumulative mask count first exceeds k, then "
-             "rng.sample of that many groups from each cost class in config order; repeated until "
-             "the masks are distinct (src.random_masks)")
+METHODS = ("maximal_uniform", "random_order_fill")  # config selection.random_mask_method
+NAME_PREFIX = {"maximal_uniform": "Random", "random_order_fill": "RandomFill"}
+ALGORITHMS = {
+    "maximal_uniform": (
+        "uniform over inclusion-maximal feasible masks: k = random.Random(seed).randrange(N), "
+        "the type (groups per cost class) whose cumulative mask count first exceeds k, then "
+        "rng.sample of that many groups from each cost class in config order; repeated until "
+        "the masks are distinct (src.random_masks)"),
+    "random_order_fill": (
+        "src.selection.RandomMaskSampler.predeclare(method='random_order_fill'): per mask, visit "
+        "the groups in a random.Random(seed) order and add each one that still fits "
+        "(inclusion-maximal, not uniform); repeats redrawn"),
+}
 
 
 @dataclass(frozen=True)
@@ -90,8 +109,22 @@ def _draw_one(rng: random.Random, classes, types: list[MaskType], population: in
     return t, groups
 
 
-def draw_masks(group_ids, costs: dict[str, int], budget: int, seed: int, n_masks: int) -> dict:
-    """The mask manifest: population by type and n_masks distinct uniform draws."""
+def _order_fill(group_ids, costs, budget, seed, n_masks) -> tuple[list[list[str]], None]:
+    """random_order_fill masks, drawn by the one implementation in src.selection."""
+    import numpy as np
+
+    from .selection import RandomMaskSampler
+
+    manifest = RandomMaskSampler.predeclare(group_ids, np.array([int(costs[g]) for g in group_ids]),
+                                            budget, seed, n_masks, method="random_order_fill")
+    return [run["groups"] for run in manifest["runs"]], None
+
+
+def draw_masks(group_ids, costs: dict[str, int], budget: int, seed: int, n_masks: int,
+               method: str = "maximal_uniform") -> dict:
+    """The mask manifest: population by type and n_masks distinct draws of `method`."""
+    if method not in METHODS:
+        raise ValueError(f"random_mask_method must be one of {METHODS}")
     group_ids = list(group_ids)
     classes = cost_classes(group_ids, costs)
     types = maximal_types(classes, budget)
@@ -99,21 +132,27 @@ def draw_masks(group_ids, costs: dict[str, int], budget: int, seed: int, n_masks
     if not 0 < n_masks <= population:
         raise ValueError(f"Cannot draw {n_masks} distinct masks from {population}")
     order = {g: i for i, g in enumerate(group_ids)}
-    rng = random.Random(seed)
-    masks, seen, draws = [], set(), 0
-    while len(masks) < n_masks:
-        t, groups = _draw_one(rng, classes, types, population)
-        draws += 1
-        groups.sort(key=order.__getitem__)
-        if tuple(groups) in seen:
-            continue
-        seen.add(tuple(groups))
-        assert sum(int(costs[g]) for g in groups) == t.params
-        masks.append({"name": f"Random_{len(masks) + 1:02d}", "groups": groups,
-                      "trainable_parameters": t.params, "counts": list(t.counts)})
+    if method == "random_order_fill":
+        drawn, draws = _order_fill(group_ids, costs, budget, seed, n_masks)
+    else:
+        rng = random.Random(seed)
+        drawn, seen, draws = [], set(), 0
+        while len(drawn) < n_masks:
+            _, groups = _draw_one(rng, classes, types, population)
+            draws += 1
+            groups.sort(key=order.__getitem__)
+            if tuple(groups) not in seen:
+                seen.add(tuple(groups))
+                drawn.append(groups)
+    masks = []
+    for i, groups in enumerate(drawn, 1):
+        assert groups == sorted(groups, key=order.__getitem__)
+        counts = [sum(g in members for g in groups) for _, members in classes]
+        masks.append({"name": f"{NAME_PREFIX[method]}_{i:02d}", "groups": groups,
+                      "trainable_parameters": sum(int(costs[g]) for g in groups), "counts": counts})
     return {
-        "mask_sampling_seed": int(seed), "algorithm": ALGORITHM, "budget": int(budget),
-        "group_costs": {g: int(costs[g]) for g in group_ids},
+        "method": method, "mask_sampling_seed": int(seed), "algorithm": ALGORITHMS[method],
+        "budget": int(budget), "group_costs": {g: int(costs[g]) for g in group_ids},
         "cost_classes": [{"cost": c, "groups": members} for c, members in classes],
         "population": population, "types": [asdict(t) for t in types],
         "draws": draws, "masks": masks,
@@ -160,14 +199,26 @@ def write_masks(manifest: dict, out_dir, group_ids) -> list[Path]:
             mask=[int(g in mask["groups"]) for g in group_ids],
             total_params=mask["trainable_parameters"], budget=manifest["budget"],
             coefficients={}, J_selector_dev=None, J_empty=None, fit_set=[], probe_seed=None,
-            log=[{**mask, "sampler": "src.random_masks", "mask_sampling_seed": manifest["mask_sampling_seed"],
+            log=[{**mask, "sampler": "src.random_masks", "method": manifest["method"],
+                  "mask_sampling_seed": manifest["mask_sampling_seed"],
                   "population": manifest["population"]}],
             inputs_sha256={"mask_manifest.json": sha}).to_json(path)
     return paths
 
 
-DRAW_KEYS = ("mask_sampling_seed", "algorithm", "budget", "group_costs", "cost_classes",
+DRAW_KEYS = ("method", "mask_sampling_seed", "algorithm", "budget", "group_costs", "cost_classes",
              "population", "types", "draws", "masks")
+
+
+def verify_manifest(manifest: dict, group_ids, costs: dict[str, int], budget: int, seed: int,
+                    n_masks: int, method: str | None = None) -> None:
+    """Refuse a mask manifest that draw_masks does not reproduce exactly from these costs,
+    budget, seed and count; method defaults to the manifest's own."""
+    method = method or manifest.get("method", "maximal_uniform")
+    again = json.loads(json.dumps(draw_masks(group_ids, costs, budget, seed, n_masks, method)))
+    differ = [k for k in DRAW_KEYS if manifest.get(k) != again[k]]
+    if differ:
+        raise ValueError(f"the Random masks do not reproduce ({', '.join(differ)} differ)")
 
 
 def main(argv=None) -> None:
@@ -181,30 +232,35 @@ def main(argv=None) -> None:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--costs", type=Path, required=True, help="manifest.json written by src.probes")
     parser.add_argument("--out", type=Path, required=True, help="new directory for the masks")
+    parser.add_argument("--method", choices=METHODS,
+                        help="default: config selection.random_mask_method (maximal_uniform if absent); "
+                             "with --check, the method recorded in --out")
     parser.add_argument("--check", action="store_true", help="draw again and compare with --out")
     args = parser.parse_args(argv)
 
     cfg = yaml.safe_load(args.config.read_text())
     sel, groups = cfg["selection"], list(cfg["adapters"]["groups"])
     costs = costs_from_probe_manifest(args.costs, cfg)
-    manifest = draw_masks(groups, costs, int(sel["parameter_budget"]), int(sel["random_mask_seed"]),
-                          int(sel["n_random_masks"]))
-    manifest = json.loads(json.dumps(manifest))  # tuples -> lists, as read back from disk
+    budget, seed, n = int(sel["parameter_budget"]), int(sel["random_mask_seed"]), int(sel["n_random_masks"])
 
     if args.check:
         old = json.loads((args.out / "mask_manifest.json").read_text())
-        differ = [k for k in DRAW_KEYS if old.get(k) != manifest[k]]
-        if differ:
-            raise ValueError(f"{args.out}: the masks do not reproduce ({', '.join(differ)} differ)")
-        print(f"{args.out}: reproduced, {len(manifest['masks'])} masks")
+        try:
+            verify_manifest(old, groups, costs, budget, seed, n, args.method)
+        except ValueError as err:
+            raise ValueError(f"{args.out}: {err}") from None
+        print(f"{args.out}: reproduced, {len(old['masks'])} {old['method']} masks")
         return
+
+    method = args.method or sel.get("random_mask_method", "maximal_uniform")
+    manifest = json.loads(json.dumps(draw_masks(groups, costs, budget, seed, n, method)))  # as read back
 
     manifest.update({"config": str(args.config), "config_sha256": file_sha256(args.config),
                      "costs_file": str(args.costs), "costs_sha256": file_sha256(args.costs),
                      "git_commit": git_commit()})
     write_masks(manifest, args.out, groups)
-    print(f"population: {manifest['population']:,} maximal masks in {len(manifest['types'])} types; "
-          f"{manifest['draws']} draws")
+    print(f"{method}; population: {manifest['population']:,} maximal masks in "
+          f"{len(manifest['types'])} types; {manifest['draws'] or 'n/a'} draws")
     for mask in manifest["masks"]:
         print(f"  {mask['name']}: {mask['trainable_parameters']:,} parameters, "
               f"counts {mask['counts']}: {' '.join(mask['groups'])}")

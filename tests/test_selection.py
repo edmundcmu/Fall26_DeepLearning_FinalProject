@@ -17,7 +17,8 @@ from src.selection import (ENUMERATION_MAX_GROUPS, TIE_BREAK, ExactEnumerator,  
                            GradientRankSelector, GreedyForwardSelector, IndependentSelector,
                            JointResidualFitter, MaximalEnumerator, PrunedGreedySelector, RandomMaskSampler,
                            ResponseBank, SelectionResult, bootstrap, bound_hits, feasible,
-                           maximal_feasible_sets, resolve_probe_seeds, run_fa_selectors)
+                           load_random_masks, maximal_feasible_sets, random_results,
+                           resolve_probe_seeds, run_fa_selectors)
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = ["R_early", "R_late", "S_early", "S_late", "A_early", "A_late"]  # config order
@@ -326,7 +327,7 @@ def test_enumeration_refuses_too_many_groups_but_greedy_still_runs():
     assert maximal["n_maximal"] == 2380 and maximal["methods"]["FA-JOINT"]["maximal"]  # C(17, 4)
 
 
-def random_bank(cost, seed=0, rows=60):
+def random_bank(cost, seed=0, rows=60, groups=None):
     """Overlapping responses (a shared direction) and different fit / selector_dev rows."""
     rng = np.random.default_rng(seed)
     K = len(cost)
@@ -337,7 +338,7 @@ def random_bank(cost, seed=0, rows=60):
         return Q @ w + rng.normal(size=rows) * 0.05, Q
 
     (r, Q), (rd, Qd) = block(), block()
-    return ResponseBank([f"g{i}" for i in range(K)], np.asarray(cost), r, rd, Q, Qd,
+    return ResponseBank(groups or [f"g{i}" for i in range(K)], np.asarray(cost), r, rd, Q, Qd,
                         rng.uniform(0.5, 2.0, rows), rng.uniform(0.5, 2.0, rows))
 
 
@@ -395,6 +396,58 @@ def test_maximal_enumeration_of_thirty_groups_matches_brute_force():
         J = fitter.score([bank.group_ids.index(g) for g in res.group_ids])
         rank = 1 + sum(b < J - 1e-9 * fitter.J_empty for b, _ in brute)
         assert stream["methods"][name]["rank_maximal"] == rank, name
+
+
+def test_six_group_random_manifest_gives_the_same_results_as_before(tmp_path):
+    manifest = RandomMaskSampler.predeclare(GROUPS, COSTS, BUDGET, 20261202, 5, tmp_path / "m.json")
+    bank = random_bank(COSTS, seed=1, groups=GROUPS)
+    fitter, _ = run_fa_selectors(bank, SEL, BUDGET)
+    sel = {"random_mask_seed": 20261202, "n_random_masks": 5}
+    got = random_results(load_random_masks([tmp_path / "m.json"], sel, GROUPS, COSTS, BUDGET),
+                         bank, BUDGET, fitter)
+    before = {f"Random_{i + 1:02d}": RandomMaskSampler(manifest, i, fitter).select(bank, BUDGET)
+              for i in range(5)}
+    assert {k: asdict(v) for k, v in got.items()} == {k: asdict(v) for k, v in before.items()}
+    with pytest.raises(ValueError, match="seed or mask count"):
+        load_random_masks([tmp_path / "m.json"], {**sel, "n_random_masks": 3}, GROUPS, COSTS, BUDGET)
+
+
+def test_both_kinds_of_thirty_group_random_masks_are_checked_scored_and_ranked(tmp_path):
+    from src.random_masks import draw_masks
+
+    budget = 26000  # small enough to enumerate in a test
+    bank = random_bank(COSTS30, seed=4, groups=GROUPS30)
+    costs = dict(zip(GROUPS30, COSTS30.tolist()))
+    sel = {**SEL, "random_mask_seed": 11, "n_random_masks": 3}
+    paths = []
+    for method in ("maximal_uniform", "random_order_fill"):
+        path = tmp_path / f"{method}.json"
+        path.write_text(json.dumps(draw_masks(GROUPS30, costs, budget, 11, 3, method)))
+        paths.append(path)
+    masks = load_random_masks(paths, sel, GROUPS30, COSTS30, budget)
+    names = ["Random_01", "Random_02", "Random_03", "RandomFill_01", "RandomFill_02", "RandomFill_03"]
+    assert [m["name"] for m in masks] == names
+    fitter, results = run_fa_selectors(bank, sel, budget)
+    scored = random_results(masks, bank, budget, fitter)
+    for m in masks:
+        res = scored[m["name"]]
+        assert res.group_ids == m["groups"] and res.log[0]["sampler"] == "src.random_masks"
+        assert res.J_selector_dev == fitter.score([GROUPS30.index(g) for g in m["groups"]])
+    enumeration = MaximalEnumerator().run(fitter, bank, budget, {**results, **scored})
+    for name in names:
+        assert enumeration["methods"][name]["maximal"] and enumeration["methods"][name]["rank_maximal"] >= 1
+
+    with pytest.raises(ValueError, match="repeat"):
+        load_random_masks([paths[0], paths[0]], sel, GROUPS30, COSTS30, budget)
+    with pytest.raises(ValueError, match="seed or mask count"):
+        load_random_masks(paths, {**sel, "random_mask_seed": 12}, GROUPS30, COSTS30, budget)
+    tampered = json.loads(paths[1].read_text())
+    tampered["masks"][0]["groups"] = tampered["masks"][1]["groups"]
+    paths[1].write_text(json.dumps(tampered))
+    with pytest.raises(ValueError, match="do not reproduce"):
+        load_random_masks(paths, sel, GROUPS30, COSTS30, budget)
+    with pytest.raises(ValueError, match="do not reproduce"):  # costs differ from the probes'
+        load_random_masks(paths[:1], sel, GROUPS30, COSTS30 + 1, budget)
 
 
 def test_maximal_enumeration_does_not_depend_on_the_workers():

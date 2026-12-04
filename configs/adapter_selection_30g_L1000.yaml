@@ -21,7 +21,7 @@
 #   - 2^30 subsets, 544,897,616 of them feasible and 75,988,930 inclusion-maximal. The
 #     src.selection diagnostic enumeration covers the maximal sets only (MaximalEnumerator,
 #     about 3 CPU-hours per enumeration; --workers, --enumeration). The Random masks come
-#     from src.random_masks; src.selection does not read that manifest yet.
+#     from src.random_masks; src.selection --random-manifest scores them.
 #
 # Before the first probe (GPU host), check that the thirty groups capture every site the six
 # groups did, and nothing else: same "parameters per group" total (343,040) and the same list
@@ -136,9 +136,11 @@ selection:
   # Eq. 5 box 0 <= a <= coefficient_upper_bound; null = no upper bound (a >= 0 only). The
   # lower bound 0 is fixed in the code (a probe's sign is meaningful; see adapter_selection.yaml).
   # [proposed] 1.0 as in the six-group selection: a fit uses at most the whole probe update.
-  #   Lock before any thirty-group probe response is inspected.
+  #   Agreed 2026-12-03 (the six-group rule, Vincent's), before any thirty-group probe
+  #   response was inspected.
   coefficient_upper_bound: 1.0
   # [proposed] Reported only (sensitivity/upper_bound_*); never replaces the selection above.
+  #   Agreed with the bound above.
   coefficient_upper_bound_sensitivity: [10.0, null]
   stop_policy: fill_budget      # [proposed] same budget use as Random and Full
   infeasible_policy: skip       # [proposed] a group that no longer fits is skipped and the next
@@ -174,6 +176,9 @@ selection:
   random_mask_seed: 20261203
   n_random_masks: 3
   random_mask_method: maximal_uniform  # [proposed] uniform over the maximal masks, as six groups
+  # Agreed 2026-12-03: also draw random_order_fill masks (RandomFill_0k, same seed and count;
+  # src.random_masks --method random_order_fill) as a second Random control; both are
+  # trained, when the team decides to run them.
 
 final_training:                 # [run] every value: Full LoRA 2250 run, reused by Random LoRA
   max_updates: 27000            # 12 epochs x 2250 frames; IDL §4.3 planned 2000-4000, raised

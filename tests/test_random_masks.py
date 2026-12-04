@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from src.random_masks import (_draw_one, cost_classes, costs_from_probe_manifest, draw_masks, main,
-                              maximal_types, protocol_sha256, write_masks)
+                              maximal_types, protocol_sha256, verify_manifest, write_masks)
 from src.selection import maximal_feasible_sets
 
 REPO = Path(__file__).resolve().parents[1]
@@ -96,6 +96,42 @@ def test_thirty_group_masks_are_maximal_distinct_and_reproducible():
         assert m["groups"] == [g for g in groups if g in m["groups"]]  # config order
     other = draw_masks(groups, costs, BUDGET, sel["random_mask_seed"] + 1, 3)
     assert other["masks"] != a["masks"]
+    assert a["method"] == "maximal_uniform" and [m["name"] for m in a["masks"]] == [
+        "Random_01", "Random_02", "Random_03"]
+
+
+def test_order_fill_masks_are_those_of_the_selection_sampler():
+    from src.selection import RandomMaskSampler
+
+    cfg, costs = thirty_costs()
+    groups = list(cfg["adapters"]["groups"])
+    fill = draw_masks(groups, costs, BUDGET, 20261203, 3, method="random_order_fill")
+    ref = RandomMaskSampler.predeclare(groups, np.array([costs[g] for g in groups]), BUDGET, 20261203, 3,
+                                       method="random_order_fill")
+    assert [m["groups"] for m in fill["masks"]] == [run["groups"] for run in ref["runs"]]
+    assert [m["name"] for m in fill["masks"]] == ["RandomFill_01", "RandomFill_02", "RandomFill_03"]
+    assert fill["method"] == "random_order_fill" and fill["draws"] is None
+    for m in fill["masks"]:
+        total = sum(costs[g] for g in m["groups"])
+        assert total == m["trainable_parameters"] <= BUDGET
+        assert all(total + costs[g] > BUDGET for g in groups if g not in m["groups"])  # maximal
+        assert m["counts"] == [sum(g.startswith(r) for g in m["groups"]) for r in "RSA"]
+    uniform = draw_masks(groups, costs, BUDGET, 20261203, 3)
+    assert (fill["population"], fill["types"]) == (uniform["population"], uniform["types"])
+    with pytest.raises(ValueError, match="random_mask_method"):
+        draw_masks(groups, costs, BUDGET, 20261203, 3, method="bogus")
+
+
+def test_verify_manifest_refuses_masks_it_does_not_reproduce():
+    cfg, costs = thirty_costs()
+    groups = list(cfg["adapters"]["groups"])
+    for method in ("maximal_uniform", "random_order_fill"):
+        manifest = json.loads(json.dumps(draw_masks(groups, costs, BUDGET, 7, 2, method)))
+        verify_manifest(manifest, groups, costs, BUDGET, 7, 2)  # method from the manifest
+        with pytest.raises(ValueError, match="do not reproduce"):
+            verify_manifest(manifest, groups, costs, BUDGET, 8, 2)
+        with pytest.raises(ValueError, match="do not reproduce"):
+            verify_manifest(manifest, groups, {**costs, "A9": 6401}, BUDGET, 7, 2)
 
 
 def probe_manifest(cfg, costs):
@@ -134,3 +170,16 @@ def test_written_masks_are_read_by_train_and_the_command_reproduces(tmp_path):
     (out / "mask_manifest.json").write_text(json.dumps(manifest))
     with pytest.raises(ValueError):
         main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(out), "--check"])
+
+    fill = tmp_path / "fill"  # the other predeclared method, next to the config's
+    main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(fill),
+          "--method", "random_order_fill"])
+    manifest = json.loads((fill / "mask_manifest.json").read_text())
+    assert manifest["method"] == "random_order_fill"
+    for mask in manifest["masks"]:
+        groups, record = groups_from_mask(fill / f"{mask['name']}.json", None, cfg)
+        assert groups == mask["groups"] and mask["name"].startswith("RandomFill_")
+    main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(fill), "--check"])
+    with pytest.raises(ValueError, match="method"):
+        main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(fill), "--check",
+              "--method", "maximal_uniform"])

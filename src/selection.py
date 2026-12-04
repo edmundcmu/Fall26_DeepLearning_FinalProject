@@ -6,7 +6,7 @@ No model is loaded. Never reads checkpoint-validation or test labels.
 
     python -m src.selection --probes runs/probes --out runs/selection
         [--gradient-scores runs/probes/force_gradient.json]
-        [--random-manifest experiments/random_lora/mask_manifest.json]
+        [--random-manifest experiments/random_lora/mask_manifest.json [more manifests]]
         [--seeds 41] [--config configs/adapter_selection_30g_L1000.yaml]
         [--workers 8] [--enumeration all | reported | none]
 
@@ -14,8 +14,12 @@ Diagnostic enumeration (enumeration.json; --enumeration reported skips it for th
 sensitivity fits, none skips it): up to ENUMERATION_MAX_GROUPS groups, J(S) of every feasible
 subset (ExactEnumerator). Beyond (the 30-group config), J(S) of every inclusion-maximal
 feasible set, streamed over --workers processes (MaximalEnumerator; 75,988,930 sets, about
-3 CPU-hours and 0.7 GB per enumeration). RandomMaskSampler's maximal_uniform masks still need
-K <= ENUMERATION_MAX_GROUPS; src.random_masks draws them for more groups.
+3 CPU-hours and 0.7 GB per enumeration).
+
+Random masks (--random-manifest, one or more): RandomMaskSampler.predeclare manifests (six
+groups) or src.random_masks ones (any number of groups; maximal_uniform Random_0k or
+random_order_fill RandomFill_0k). Each must reproduce exactly from the config seed and count
+and the probes' group costs; its masks are scored and ranked like the selectors' sets.
 
 Notation (IDL §4.2): r = DFT label - aligned U0 prediction (one row per energy and per
 force component), q_g = response of group g's probe, D = diag(d) the Eq. 2 row weights,
@@ -613,6 +617,56 @@ class RandomMaskSampler(Selector):
         return _result(self.name, bank, S, budget, [dict(self.run)], self.fitter)
 
 
+def load_random_masks(paths, sel_cfg: dict, group_ids, cost, budget: int) -> list[dict]:
+    """The Random masks ({name, groups, log}) of every predeclared manifest in paths, each
+    checked to reproduce exactly from config selection (random_mask_seed, n_random_masks), the
+    budget and the probes' group costs. Two formats, both a Random control:
+      "runs":  RandomMaskSampler.predeclare (the six-group suite); masks Random_0k
+      "masks": src.random_masks, any number of groups; maximal_uniform masks are Random_0k,
+               random_order_fill masks RandomFill_0k
+    Mask names must not repeat across manifests."""
+    from .random_masks import verify_manifest
+
+    seed, n = int(sel_cfg["random_mask_seed"]), int(sel_cfg["n_random_masks"])
+    group_ids, cost = list(group_ids), np.asarray(cost)
+    masks = []
+    for path in paths:
+        manifest = json.loads(Path(path).read_text())
+        entries = manifest["runs"] if "runs" in manifest else manifest["masks"]
+        if manifest["mask_sampling_seed"] != seed or len(entries) != n:
+            raise ValueError(f"{path}: seed or mask count differs from config selection "
+                             "(random_mask_seed, n_random_masks)")
+        if "runs" in manifest:
+            RandomMaskSampler.verify(manifest, group_ids, cost, budget)
+            masks += [{"name": f"Random_{i + 1:02d}", "groups": run["groups"], "log": dict(run)}
+                      for i, run in enumerate(entries)]
+        else:
+            try:
+                verify_manifest(manifest, group_ids, {g: int(c) for g, c in zip(group_ids, cost)},
+                                budget, seed, n)
+            except ValueError as err:
+                raise ValueError(f"{path}: {err}") from None
+            masks += [{"name": m["name"], "groups": m["groups"],
+                       "log": {**m, "sampler": "src.random_masks", "method": manifest["method"]}}
+                      for m in entries]
+    names = [m["name"] for m in masks]
+    if len(set(names)) != len(names):
+        raise ValueError(f"Random mask names repeat across manifests: {names}")
+    return masks
+
+
+def random_results(masks: list[dict], bank: ResponseBank, budget: int,
+                   fitter: JointResidualFitter | None = None) -> dict[str, SelectionResult]:
+    """A SelectionResult per mask of load_random_masks, scored with fitter."""
+    out = {}
+    for m in masks:
+        S = [bank.group_ids.index(g) for g in m["groups"]]
+        if int(bank.cost[S].sum()) > budget:
+            raise ValueError(f"{m['name']} exceeds the budget")
+        out[m["name"]] = _result(m["name"], bank, S, budget, [m["log"]], fitter)
+    return out
+
+
 class ExactEnumerator:
     """Diagnostic only: J(S) for every feasible subset; K <= ENUMERATION_MAX_GROUPS."""
 
@@ -875,7 +929,9 @@ def main(argv=None) -> None:
     parser.add_argument("--probes", type=Path, required=True, help="probes.py output directory")
     parser.add_argument("--out", type=Path, required=True, help="new directory for the results")
     parser.add_argument("--gradient-scores", type=Path, help="force_gradient.json from probes.py")
-    parser.add_argument("--random-manifest", type=Path, help="predeclared Random LoRA masks")
+    parser.add_argument("--random-manifest", type=Path, nargs="+",
+                        help="predeclared Random LoRA masks: one or more mask_manifest.json "
+                             "(RandomMaskSampler.predeclare or src.random_masks, either method)")
     parser.add_argument("--seeds", nargs="+", type=int,
                         help="probe seeds to use (default: probe.seeds); must include probe.seeds[0], "
                              "e.g. --seeds 41 before the seed-42 probes exist")
@@ -901,7 +957,8 @@ def main(argv=None) -> None:
             return ExactEnumerator().run(fitter, bank, budget, results)
         return MaximalEnumerator(args.workers, progress=True).run(fitter, bank, budget, results)
 
-    mask_method = sel.get("random_mask_method", "maximal_uniform")
+    if sel.get("random_mask_method", "maximal_uniform") not in RANDOM_MASK_METHODS:
+        raise ValueError(f"selection.random_mask_method must be one of {RANDOM_MASK_METHODS}")
     if tuple(sel.get("tie_break", TIE_BREAK)) != TIE_BREAK:
         raise ValueError(f"selection.tie_break must be {list(TIE_BREAK)} (implemented order)")
     coefficient_upper_bound(sel.get("coefficient_upper_bound", 1.0))
@@ -922,25 +979,13 @@ def main(argv=None) -> None:
             banks[seed, fs] = ResponseBank.load(args.probes, objective, seed, fs, datasets, groups)
         return banks[seed, fs]
 
-    manifest = None
-    if args.random_manifest:
-        manifest = json.loads(args.random_manifest.read_text())
-        if manifest["mask_sampling_seed"] != sel["random_mask_seed"] or \
-                len(manifest["runs"]) != sel["n_random_masks"] or \
-                manifest.get("method", "maximal_uniform") != mask_method:
-            raise ValueError("Random mask manifest does not match the config")
-
-    def add_random(results, fitter, bank):
-        if manifest is None:
-            return
-        for i in range(len(manifest["runs"])):
-            sampler = RandomMaskSampler(manifest, i, fitter)
-            results[sampler.name] = sampler.select(bank, budget)
-
     # --- the reported selections: probe seed seeds[0], fit set fit_sets[0] -------------
     bank = bank_for(seeds[0], fit_sets[0])
-    if manifest:
-        RandomMaskSampler.verify(manifest, groups, bank.cost, budget)
+    random_masks = load_random_masks(args.random_manifest or [], sel, groups, bank.cost, budget)
+
+    def add_random(results, fitter, bank):
+        results.update(random_results(random_masks, bank, budget, fitter))
+
     out.mkdir(parents=True)
     fitter, results = run_fa_selectors(bank, sel, budget)
     if args.gradient_scores:
