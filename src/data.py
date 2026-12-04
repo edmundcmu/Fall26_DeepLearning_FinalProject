@@ -26,6 +26,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PREPARED_DIR = REPO_ROOT / "experiments/uma_cuh_baseline/data/prepared_full"
 LEGACY_PREPARED_DIR = REPO_ROOT / "experiments/uma_cuh_baseline/data/prepared"
 SELECTOR_SPLIT_PATH = REPO_ROOT / "configs/selector_split.json"  # locked, split_seed 11785
+# The default experiment of every CLI (--config): thirty groups, 1000-update probes, Eq. 5 a <= 10.
+# The six-group protocols (configs/adapter_selection.yaml = v1, adapter_selection_v2_L1000.yaml)
+# and every run made with them need --config explicitly.
+DEFAULT_CONFIG = REPO_ROOT / "configs/adapter_selection_30g_L1000.yaml"
 
 
 def composition_key(atoms) -> tuple[int, int]:
@@ -322,16 +326,17 @@ def load_dataset(name: str, split: SelectorSplit | None = None, data: CuHData | 
 
 
 def main(argv=None) -> None:
-    """Write the locked selector split from configs/adapter_selection.yaml (once).
+    """Write the locked selector split from the config's data section (once; every protocol
+    config has the same data section).
 
-    python -m src.data [--config configs/adapter_selection.yaml]
+    python -m src.data [--config configs/adapter_selection_30g_L1000.yaml]
     """
     import argparse
 
     import yaml
 
     parser = argparse.ArgumentParser(description=main.__doc__)
-    parser.add_argument("--config", default=REPO_ROOT / "configs/adapter_selection.yaml", type=Path)
+    parser.add_argument("--config", default=DEFAULT_CONFIG, type=Path)
     args = parser.parse_args(argv)
     cfg = yaml.safe_load(Path(args.config).read_text())["data"]
     data = CuHData(REPO_ROOT / cfg["prepared_dir"])

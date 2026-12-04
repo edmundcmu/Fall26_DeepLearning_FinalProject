@@ -1,4 +1,5 @@
 # Adapter selection with 30 groups (role x block), probe length 1000 (written 2026-12-03).
+# The default experiment: every CLI uses this file when --config is not given (src.data.DEFAULT_CONFIG).
 #
 # Same as configs/adapter_selection_v2_L1000.yaml except the adapter groups, the Random LoRA
 # settings and the selection keys added to configs/adapter_selection.yaml on 2026-12-03
@@ -18,9 +19,12 @@
 #     trained with this file; the existing Full LoRA run used the six-group file.
 #   - Random LoRA draws from the thirty-group masks (selection section below), so the five
 #     six-group Random runs are not this protocol's Random baseline.
+#   - The reported Eq. 5 fit bounds a by 10, not 1 as the six-group files do (selection
+#     coefficient_upper_bound below); 1 is reported as a sensitivity.
 #   - 2^30 subsets, 544,897,616 of them feasible and 75,988,930 inclusion-maximal. The
 #     src.selection diagnostic enumeration covers the maximal sets only (MaximalEnumerator,
-#     about 3 CPU-hours per enumeration; --workers, --enumeration). The Random masks come
+#     several CPU-hours each; by default only for the reported selection, --enumeration auto;
+#     --workers). The Random masks come
 #     from src.random_masks; src.selection --random-manifest scores them.
 #
 # Before the first probe (GPU host), check that the thirty groups capture every site the six
@@ -135,13 +139,16 @@ selection:
   ridge_lambda_mode: relative
   # Eq. 5 box 0 <= a <= coefficient_upper_bound; null = no upper bound (a >= 0 only). The
   # lower bound 0 is fixed in the code (a probe's sign is meaningful; see adapter_selection.yaml).
-  # [proposed] 1.0 as in the six-group selection: a fit uses at most the whole probe update.
-  #   Agreed 2026-12-03 (the six-group rule, Vincent's), before any thirty-group probe
-  #   response was inspected.
-  coefficient_upper_bound: 1.0
+  # [proposed] 10: a fit may scale a probe's update up to 10x. Changed 2026-12-03 from 1.0
+  #   (the six-group rule), before any thirty-group probe response was inspected, after the
+  #   six-group L1000 probes (experiments/protocol_v2_L1000) had been seen: there all six
+  #   singleton a* sat on the bound 1 while the unbounded fit wanted 1.00-1.13, so 1 still
+  #   clips every group and hides how far each probe would be used. 10 does not bind there;
+  #   the relative ridge still keeps a* small. To be confirmed by the team.
+  coefficient_upper_bound: 10.0
   # [proposed] Reported only (sensitivity/upper_bound_*); never replaces the selection above.
-  #   Agreed with the bound above.
-  coefficient_upper_bound_sensitivity: [10.0, null]
+  #   1: the six-group rule (at most the whole probe update); null: no upper bound.
+  coefficient_upper_bound_sensitivity: [1.0, null]
   stop_policy: fill_budget      # [proposed] same budget use as Random and Full
   infeasible_policy: skip       # [proposed] a group that no longer fits is skipped and the next
                                 #   one is tried, so every selection is an inclusion-maximal set

@@ -1,6 +1,7 @@
 """LoRAConfig: the adapter groups and LoRA hyperparameters (IDL §4.1).
 
-Loaded from the `adapters` section of configs/adapter_selection.yaml.
+Loaded from the `adapters` section of a protocol config (default experiment:
+configs/adapter_selection_30g_L1000.yaml; six groups: configs/adapter_selection.yaml).
 """
 from __future__ import annotations
 

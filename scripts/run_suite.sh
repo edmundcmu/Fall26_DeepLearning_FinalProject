@@ -25,9 +25,10 @@
 #
 # Environment: UMA_CHECKPOINT (default: the checkpoint path on the shared GPU host),
 # SELECTION_CONFIG (the protocol config of every src.train and src.evaluate call of the suite,
-# from the repository root; default configs/adapter_selection.yaml; the suite keeps the one it was
-# started with, in <suite>/config.txt) and CONDA_ENV (default uma; set it empty to use the Python
-# already on PATH).
+# from the repository root; default configs/adapter_selection_30g_L1000.yaml, as src.data
+# DEFAULT_CONFIG; the six-group runs need SELECTION_CONFIG=configs/adapter_selection.yaml; the
+# suite keeps the one it was started with, in <suite>/config.txt) and CONDA_ENV (default uma;
+# set it empty to use the Python already on PATH).
 set -uo pipefail
 
 if [ $# -ne 2 ]; then
@@ -39,7 +40,9 @@ runs_file="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 suite="$(mkdir -p "$1" && cd "$1" && pwd)"
 checkpoint="${UMA_CHECKPOINT:-/home/ubuntu/uma_cuh_baseline/checkpoints/checkpoints/uma-m-1p1.pt}"
 conda_env="${CONDA_ENV-uma}"
-config="${SELECTION_CONFIG:-configs/adapter_selection.yaml}"
+default_config=configs/adapter_selection_30g_L1000.yaml  # src.data.DEFAULT_CONFIG
+legacy_config=configs/adapter_selection.yaml             # the default until 2026-12-03 (six groups)
+config="${SELECTION_CONFIG:-$default_config}"
 
 if [ -n "$conda_env" ]; then
   source "$HOME/miniconda3/etc/profile.d/conda.sh"
@@ -51,7 +54,15 @@ export PYTHONPATH="$repo"
 status="$suite/status.txt"
 fail() { echo "FAILED=$1" > "$status"; echo "FAILED=$1" >&2; exit "$2"; }
 
-# Every run of a suite uses one config. Suites started before config.txt existed used the default.
+# Every run of a suite uses one config. A suite started before config.txt existed (runs.txt but
+# no config.txt) used the default of that time, the six-group $legacy_config: it keeps it.
+if [ ! -f "$suite/config.txt" ] && [ -f "$suite/runs.txt" ]; then
+  if [ -n "${SELECTION_CONFIG:-}" ] && [ "$SELECTION_CONFIG" != "$legacy_config" ]; then
+    echo "$suite was started before config.txt existed, i.e. with $legacy_config, not $SELECTION_CONFIG" >&2
+    exit 2
+  fi
+  config="$legacy_config"
+fi
 if [ ! -f "$config" ]; then
   echo "SELECTION_CONFIG: no file $config (paths are from the repository root)" >&2
   exit 2

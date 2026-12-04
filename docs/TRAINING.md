@@ -11,9 +11,11 @@ and Random LoRA runs (`experiments/random_lora/scripts/run_random_suite.sh`):
 
 The training loop itself is `python -m src.train`. It is the same loop as the old
 `train_*_2250.py` scripts: same data order, optimizer, objective and checkpoint selection. The
-equivalence is checked by `tests/test_train.py`. Every setting comes from
-`configs/adapter_selection.yaml` (`final_training`). A runs file only says which adapter groups
-each run trains.
+equivalence is checked by `tests/test_train.py`. Every setting comes from the protocol config
+(`final_training`, the same in every protocol config). The default experiment, used whenever no
+config is named, is `configs/adapter_selection_30g_L1000.yaml`: thirty groups, 1000-update probes,
+Eq. 5 coefficients a ≤ 10. The six-group runs (Full / Random LoRA so far, v1 and v2 selection)
+used `configs/adapter_selection.yaml`. A runs file only says which adapter groups each run trains.
 
 ## 1. Once per GPU host
 
@@ -48,22 +50,26 @@ One run per line: a name, then the `src.train` arguments that choose the adapter
 ```
 # name          groups
 Full_LoRA       --groups all
-Random_03       --mask experiments/random_lora/mask_manifest.json --run random_03
+Random_01       --mask experiments/random_lora_30g/Random_01.json
 FA-JOINT        --mask runs/selection/FA-JOINT.json
 FA-JOINT_s42    --mask runs/selection/FA-JOINT.json --seed 42
 ```
 
-- `--groups all`: Full LoRA. `--groups R_early A_late` also works, for checks only.
-- `--mask <manifest> --run random_0k`: Random LoRA mask k. The manifest is verified against the
-  locked sampling seed and budget.
+- `--groups all`: Full LoRA (all thirty groups under the default config). `--groups R0 A9` also
+  works, for checks only.
+- `--mask <dir>/Random_0k.json` (or `RandomFill_0k.json`): a thirty-group Random mask written by
+  `python -m src.random_masks` (section 7).
+- `--mask experiments/random_lora/mask_manifest.json --run random_0k`: six-group Random LoRA mask
+  k, in a suite started with `SELECTION_CONFIG=configs/adapter_selection.yaml`. The manifest is
+  verified against the locked sampling seed and budget.
 - `--mask runs/selection/<method>.json`: a mask chosen by `src.selection` (FA-JOINT,
   FA-Independent, Force-Gradient, Random_0k). Its budget and parameter count are verified.
 - `--seed 42`: a repeat with another training seed. The locked protocol has one seed (41), so add
   repeats for every method or for none.
 
 Relative paths are from the repository root. Comments must be whole lines. Do not put lr, update
-counts or any other setting in the runs file: protocol changes go into
-`configs/adapter_selection.yaml` through a reviewed commit, and then apply to every method.
+counts or any other setting in the runs file: protocol changes go into the protocol config
+through a reviewed commit, and then apply to every method.
 
 ## 4. Start, watch, resume
 
@@ -88,12 +94,14 @@ suite carries its own reference.
 - **More runs later** (e.g. after selection finished): append lines to the runs file and start the
   same command again. Changing or removing existing lines is refused. For that, use a new suite
   directory.
-- **Another protocol config** (e.g. the thirty-group `configs/adapter_selection_30g_L1000.yaml`):
-  set it for the whole suite, never in a run line:
-  `SELECTION_CONFIG=configs/adapter_selection_30g_L1000.yaml nohup bash scripts/run_suite.sh ...`.
-  Every `src.train` and `src.evaluate` call of the suite then uses it. The suite records it in
-  `config.txt` and refuses to continue under another config, so set the same variable when you
-  resume. Thirty-group Random masks come from `python -m src.random_masks`, uniform
+- **Another protocol config** (e.g. the six-group `configs/adapter_selection.yaml`, to retrain a
+  six-group run): set it for the whole suite, never in a run line:
+  `SELECTION_CONFIG=configs/adapter_selection.yaml nohup bash scripts/run_suite.sh ...`.
+  Without it a suite uses the default thirty-group config. Every `src.train` and `src.evaluate`
+  call of the suite then uses it. The suite records it in `config.txt` and refuses to continue
+  under another config, so set the same variable when you resume. A suite started before
+  `config.txt` existed keeps the six-group config it was started with. Thirty-group Random masks
+  come from `python -m src.random_masks`, uniform
   (`Random_0k.json`) or with `--method random_order_fill` (`RandomFill_0k.json`), one file per
   mask, used as `--mask <file>`; `src.selection --random-manifest` scores both kinds. The
   Random sampler inside `src.selection` lists every subset, which thirty groups do not allow.
@@ -147,20 +155,33 @@ branch and open a pull request, as was done for `experiments/full_lora` and
 
 The FA-JOINT / FA-Independent / Force-Gradient lines need `runs/selection/<method>.json`:
 
+With the default (thirty-group) config:
+
 ```bash
-python -m src.probes --checkpoint <uma-m-1p1.pt> --out runs/probes --force-gradient
-python -m src.selection --probes runs/probes --out runs/selection \
+python -m src.probes --checkpoint <uma-m-1p1.pt> --out runs/probes --seeds 41 --u0-only
+python -m src.random_masks --costs runs/probes/manifest.json --out experiments/random_lora_30g
+python -m src.random_masks --costs runs/probes/manifest.json --out experiments/random_lora_30g_fill \
+    --method random_order_fill      # commit both mask directories before any probe response is seen
+python -m src.probes --checkpoint <uma-m-1p1.pt> --out runs/probes --seeds 41 --force-gradient
+python -m src.selection --probes runs/probes --out runs/selection --seeds 41 \
     --gradient-scores runs/probes/force_gradient.json \
-    --random-manifest experiments/random_lora/mask_manifest.json
+    --random-manifest experiments/random_lora_30g/mask_manifest.json \
+                      experiments/random_lora_30g_fill/mask_manifest.json
 ```
 
-Both refuse to overwrite their output. Probes skip finished (group, seed) pairs when rerun.
+Probe seed 42 (the stability check) can follow later into the same `--out`; until then pass
+`--seeds 41` to `src.selection`, which loads every probe it needs before writing anything. It also
+refuses probes run under another protocol config. Both refuse to overwrite their output; probes
+skip finished (group, seed) pairs when rerun. The six-group protocols need
+`--config configs/adapter_selection.yaml` (v1) or `configs/adapter_selection_v2_L1000.yaml`, and
+take the six-group Random manifest `experiments/random_lora/mask_manifest.json`.
 
-With the thirty-group config (`--config configs/adapter_selection_30g_L1000.yaml`), the
-diagnostic `enumeration.json` covers the 75,988,930 inclusion-maximal sets only, computed in
-`--workers` processes (default: every CPU). Each enumeration takes about 3 CPU-hours (22 min with
-8 workers on an Apple M4, 0.7 GB), and `--enumeration all` (default) runs three: the reported
-selection and the two upper-bound sensitivity fits. `--enumeration reported` runs only the first; `none` skips it.
+The diagnostic `enumeration.json` ranks each method among the possible group sets. Six groups:
+every feasible set, in seconds. Thirty groups: the 75,988,930 inclusion-maximal sets only, in
+`--workers` processes (default: every CPU), several CPU-hours and 0.7 GB per enumeration.
+`--enumeration auto` (default) enumerates for the reported selection only with thirty groups,
+everything with six; `all` also enumerates for the two upper-bound sensitivity fits (three
+enumerations), `reported` only the first, `none` skips it.
 
 ## 8. Rules
 
