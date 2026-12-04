@@ -16,7 +16,9 @@
 #Random_04       --mask experiments/random_lora/mask_manifest.json --run random_04
 #Random_05       --mask experiments/random_lora/mask_manifest.json --run random_05
 #
-# Selector masks: the files python -m src.selection --out runs/selection writes.
-FA-JOINT        --mask runs/selection/FA-JOINT.json
-FA-Independent  --mask runs/selection/FA-Independent.json
-Force-Gradient  --mask runs/selection/Force-Gradient.json
+# Selector masks: the thirty-group selection of 2026-12-04 (src.selection on the seed-41/42 L1000
+# probes, a <= 10), copied from runs/selection_30g_L1000. FA-JOINT-prune chose the same set as
+# FA-JOINT, so it is not trained separately.
+FA-JOINT        --mask experiments_30groups/selection_30g_L1000/FA-JOINT.json
+FA-Independent  --mask experiments_30groups/selection_30g_L1000/FA-Independent.json
+Force-Gradient  --mask experiments_30groups/selection_30g_L1000/Force-Gradient.json
