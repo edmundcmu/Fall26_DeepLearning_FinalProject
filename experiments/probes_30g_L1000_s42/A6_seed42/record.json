@@ -1,0 +1,16 @@
+{
+  "group_id": "A6",
+  "seed": 42,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 6400,
+  "max_relative_update": 0.05108491703867912,
+  "mean_train_loss": 0.502131788429462,
+  "train_seconds": 179.4438640469998,
+  "wall_seconds": 224.00500500700036,
+  "peak_gpu_bytes": 13297978368,
+  "path": "A6_seed42/response.npz",
+  "adapter_path": "A6_seed42/train/final_adapters.pt"
+}

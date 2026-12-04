@@ -1,0 +1,36 @@
+WARNING:root:If 'dataset_list' is provided in the config, the code assumes that each dataset maps to itself. Please use 'dataset_mapping' as 'dataset_list' is deprecated and will be removed in the future.
+predict() matches the reference run: {'reference': 'experiments/full_lora/full_2250_12epochs/artifacts/U0_checkpoint_val_predictions.npz', 'frames': 5, 'max_energy_diff': 2.9155984293538495e-07, 'max_force_diff': 3.814697265625e-06}
+U0 ready: probe_pool 50, probe_extra_a 50, probe_extra_b 50, selector_dev 466
+/home/ubuntu/miniconda3/envs/uma/lib/python3.12/site-packages/fairchem/core/models/uma/escn_moe.py:201: UserWarning: var(): degrees of freedom is <= 0. Correction should be strictly less than the reduction factor (input numel divided by output numel). (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/native/ReduceOps.cpp:1861.)
+  for x in self.global_mole_tensors.expert_mixing_coefficients.var(
+probe R0 seed 42: 224 s, max ||BA||/||W|| 4.03e-02
+probe R1 seed 42: 223 s, max ||BA||/||W|| 2.40e-02
+probe R2 seed 42: 222 s, max ||BA||/||W|| 3.00e-02
+probe R3 seed 42: 223 s, max ||BA||/||W|| 2.73e-02
+probe R4 seed 42: 224 s, max ||BA||/||W|| 3.38e-02
+probe R5 seed 42: 224 s, max ||BA||/||W|| 3.85e-02
+probe R6 seed 42: 223 s, max ||BA||/||W|| 2.62e-02
+probe R7 seed 42: 225 s, max ||BA||/||W|| 3.03e-02
+probe R8 seed 42: 223 s, max ||BA||/||W|| 2.21e-02
+probe R9 seed 42: 222 s, max ||BA||/||W|| 1.89e-02
+probe S0 seed 42: 224 s, max ||BA||/||W|| 4.85e-02
+probe S1 seed 42: 224 s, max ||BA||/||W|| 1.44e-02
+probe S2 seed 42: 225 s, max ||BA||/||W|| 1.60e-02
+probe S3 seed 42: 225 s, max ||BA||/||W|| 1.62e-02
+probe S4 seed 42: 225 s, max ||BA||/||W|| 1.91e-02
+probe S5 seed 42: 226 s, max ||BA||/||W|| 1.91e-02
+probe S6 seed 42: 225 s, max ||BA||/||W|| 1.79e-02
+probe S7 seed 42: 226 s, max ||BA||/||W|| 1.99e-02
+probe S8 seed 42: 225 s, max ||BA||/||W|| 1.48e-02
+probe S9 seed 42: 225 s, max ||BA||/||W|| 4.44e-02
+probe A0 seed 42: 225 s, max ||BA||/||W|| 1.29e-01
+probe A1 seed 42: 225 s, max ||BA||/||W|| 1.65e-01
+probe A2 seed 42: 224 s, max ||BA||/||W|| 1.32e-01
+probe A3 seed 42: 223 s, max ||BA||/||W|| 8.38e-02
+probe A4 seed 42: 223 s, max ||BA||/||W|| 4.49e-02
+probe A5 seed 42: 224 s, max ||BA||/||W|| 4.36e-02
+probe A6 seed 42: 224 s, max ||BA||/||W|| 5.11e-02
+probe A7 seed 42: 223 s, max ||BA||/||W|| 4.01e-02
+probe A8 seed 42: 224 s, max ||BA||/||W|| 2.97e-02
+probe A9 seed 42: 225 s, max ||BA||/||W|| 2.67e-02
+30 probes in /home/ubuntu/runs/probes_30g_L1000_s42/index.json

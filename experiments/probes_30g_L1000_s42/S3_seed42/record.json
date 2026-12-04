@@ -1,0 +1,16 @@
+{
+  "group_id": "S3",
+  "seed": 42,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 19968,
+  "max_relative_update": 0.01618596538901329,
+  "mean_train_loss": 0.30037442827015204,
+  "train_seconds": 180.54635457799986,
+  "wall_seconds": 225.20961456099985,
+  "peak_gpu_bytes": 13419749888,
+  "path": "S3_seed42/response.npz",
+  "adapter_path": "S3_seed42/train/final_adapters.pt"
+}

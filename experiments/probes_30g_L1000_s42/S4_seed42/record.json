@@ -1,0 +1,16 @@
+{
+  "group_id": "S4",
+  "seed": 42,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 19968,
+  "max_relative_update": 0.019148528575897217,
+  "mean_train_loss": 0.3128631009432829,
+  "train_seconds": 180.3809726919999,
+  "wall_seconds": 224.8847054339999,
+  "peak_gpu_bytes": 13413902336,
+  "path": "S4_seed42/response.npz",
+  "adapter_path": "S4_seed42/train/final_adapters.pt"
+}

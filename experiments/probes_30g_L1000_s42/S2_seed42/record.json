@@ -1,0 +1,16 @@
+{
+  "group_id": "S2",
+  "seed": 42,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 19968,
+  "max_relative_update": 0.016030214726924896,
+  "mean_train_loss": 0.2992820382660832,
+  "train_seconds": 180.0909066180002,
+  "wall_seconds": 224.85231914399992,
+  "peak_gpu_bytes": 13416074240,
+  "path": "S2_seed42/response.npz",
+  "adapter_path": "S2_seed42/train/final_adapters.pt"
+}

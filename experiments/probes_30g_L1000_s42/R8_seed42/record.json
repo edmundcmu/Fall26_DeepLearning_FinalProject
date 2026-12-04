@@ -1,0 +1,16 @@
+{
+  "group_id": "R8",
+  "seed": 42,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 7936,
+  "max_relative_update": 0.022093674167990685,
+  "mean_train_loss": 0.23776378573847368,
+  "train_seconds": 178.71123407899995,
+  "wall_seconds": 222.8865113930001,
+  "peak_gpu_bytes": 13324128256,
+  "path": "R8_seed42/response.npz",
+  "adapter_path": "R8_seed42/train/final_adapters.pt"
+}
