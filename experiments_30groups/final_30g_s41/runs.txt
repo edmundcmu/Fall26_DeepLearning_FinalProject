@@ -1,0 +1,24 @@
+# Final training runs for scripts/run_suite.sh (docs/TRAINING.md).
+# One run per line: <name> <src.train arguments>. The runner adds --checkpoint, --out <suite>/<name>
+# and --resume; every run uses the suite's SELECTION_CONFIG (default: the thirty-group
+# configs/adapter_selection_30g_L1000.yaml); final_training is the same in every protocol config
+# (seed 41, 27000 updates).
+#
+# Full LoRA and Random 01-05 were already trained with the scripts this runner replaced, using the
+# same loop (results in experiments/full_lora and experiments/random_lora), all six-group. Under the
+# default config Full_LoRA trains the thirty-group Full LoRA that the thirty-group protocol needs;
+# the Random_0k lines below are six-group masks and need SELECTION_CONFIG=configs/adapter_selection.yaml
+# (thirty-group masks: --mask experiments_30groups/random_lora_30g/Random_0k.json). Uncomment to retrain.
+#Full_LoRA       --groups all
+#Random_01       --mask experiments/random_lora/mask_manifest.json --run random_01
+#Random_02       --mask experiments/random_lora/mask_manifest.json --run random_02
+#Random_03       --mask experiments/random_lora/mask_manifest.json --run random_03
+#Random_04       --mask experiments/random_lora/mask_manifest.json --run random_04
+#Random_05       --mask experiments/random_lora/mask_manifest.json --run random_05
+#
+# Selector masks: the thirty-group selection of 2026-12-04 (src.selection on the seed-41/42 L1000
+# probes, a <= 10), copied from runs/selection_30g_L1000. FA-JOINT-prune chose the same set as
+# FA-JOINT, so it is not trained separately.
+FA-JOINT        --mask experiments_30groups/selection_30g_L1000/FA-JOINT.json
+FA-Independent  --mask experiments_30groups/selection_30g_L1000/FA-Independent.json
+Force-Gradient  --mask experiments_30groups/selection_30g_L1000/Force-Gradient.json

@@ -1,0 +1,127 @@
+{
+  "split": "checkpoint_val",
+  "n_frames": 466,
+  "test_used": false,
+  "runs": [
+    {
+      "run": "FA-JOINT",
+      "suite": "runs/final_30g_s41",
+      "groups": "R0,R1,R2,R3,R8,R9,S4,S5,S9,A0,A1,A2,A3,A4,A5,A6,A7,A8,A9",
+      "trainable_parameters": 171520,
+      "seed": 41,
+      "best_step": 27000,
+      "normalized_objective": 0.03258845197100948,
+      "aligned_energy_MAE_eV_per_configuration": 0.1181207802346733,
+      "raw_energy_MAE_eV_per_configuration": 1.507382245663274,
+      "H_force_component_MAE_eV_per_A": 0.008411016177794295,
+      "Cu_force_component_MAE_eV_per_A": 0.0049403917647147565
+    },
+    {
+      "run": "FA-Independent",
+      "suite": "runs/final_30g_s41",
+      "groups": "R0,R1,R2,R3,R4,R5,R6,R7,R8,R9,S4,A0,A1,A2,A3,A4,A5,A6,A7,A8,A9",
+      "trainable_parameters": 163328,
+      "seed": 41,
+      "best_step": 27000,
+      "normalized_objective": 0.021617626535474218,
+      "aligned_energy_MAE_eV_per_configuration": 0.08604497121619038,
+      "raw_energy_MAE_eV_per_configuration": 1.5287787957861751,
+      "H_force_component_MAE_eV_per_A": 0.008592275276547703,
+      "Cu_force_component_MAE_eV_per_A": 0.004214185553516771
+    },
+    {
+      "run": "Force-Gradient",
+      "suite": "runs/final_30g_s41",
+      "groups": "R1,R2,R3,R4,R5,R6,R7,R8,R9,S7,S9,A0,A1,A2,A3,A5,A6,A7,A8,A9",
+      "trainable_parameters": 168960,
+      "seed": 41,
+      "best_step": 27000,
+      "normalized_objective": 0.02283667338825413,
+      "aligned_energy_MAE_eV_per_configuration": 0.09107007071169139,
+      "raw_energy_MAE_eV_per_configuration": 1.5239002844776295,
+      "H_force_component_MAE_eV_per_A": 0.008596615815241973,
+      "Cu_force_component_MAE_eV_per_A": 0.004185544458258149
+    },
+    {
+      "run": "random_01",
+      "suite": "/Users/edmund/Desktop/Fall26_DeepLearning_FinalProject/experiments/random_lora",
+      "groups": "R_early,S_late,A_early",
+      "trainable_parameters": 171520,
+      "seed": 41,
+      "best_step": 27000,
+      "raw_energy_MAE_eV_per_configuration": 1.5063989971319767,
+      "aligned_energy_MAE_eV_per_configuration": 0.12990758926421203,
+      "H_force_component_MAE_eV_per_A": 0.008136387311051188,
+      "Cu_force_component_MAE_eV_per_A": 0.004425836768946932,
+      "normalized_objective": 0.03329269752956715
+    },
+    {
+      "run": "random_02",
+      "suite": "/Users/edmund/Desktop/Fall26_DeepLearning_FinalProject/experiments/random_lora",
+      "groups": "S_late,A_early,A_late",
+      "trainable_parameters": 163840,
+      "seed": 41,
+      "best_step": 27000,
+      "raw_energy_MAE_eV_per_configuration": 1.503236111740917,
+      "aligned_energy_MAE_eV_per_configuration": 0.1277951862425428,
+      "H_force_component_MAE_eV_per_A": 0.007898230905483273,
+      "Cu_force_component_MAE_eV_per_A": 0.004362275760800574,
+      "normalized_objective": 0.031917715511781984
+    },
+    {
+      "run": "random_03",
+      "suite": "/Users/edmund/Desktop/Fall26_DeepLearning_FinalProject/experiments/random_lora",
+      "groups": "R_late,S_early,A_early",
+      "trainable_parameters": 171520,
+      "seed": 41,
+      "best_step": 22500,
+      "raw_energy_MAE_eV_per_configuration": 1.5284670587987255,
+      "aligned_energy_MAE_eV_per_configuration": 0.08638846484923615,
+      "H_force_component_MAE_eV_per_A": 0.008649220190104034,
+      "Cu_force_component_MAE_eV_per_A": 0.004056252566193727,
+      "normalized_objective": 0.021723427690817525
+    },
+    {
+      "run": "random_04",
+      "suite": "/Users/edmund/Desktop/Fall26_DeepLearning_FinalProject/experiments/random_lora",
+      "groups": "R_early,S_early,A_early",
+      "trainable_parameters": 171520,
+      "seed": 41,
+      "best_step": 22500,
+      "raw_energy_MAE_eV_per_configuration": 1.5195169141425864,
+      "aligned_energy_MAE_eV_per_configuration": 0.10160537196815501,
+      "H_force_component_MAE_eV_per_A": 0.008748882159567348,
+      "Cu_force_component_MAE_eV_per_A": 0.004151471648852279,
+      "normalized_objective": 0.025905130567031625
+    },
+    {
+      "run": "random_05",
+      "suite": "/Users/edmund/Desktop/Fall26_DeepLearning_FinalProject/experiments/random_lora",
+      "groups": "R_late,S_early,A_late",
+      "trainable_parameters": 171520,
+      "seed": 41,
+      "best_step": 22500,
+      "raw_energy_MAE_eV_per_configuration": 1.5268458496978379,
+      "aligned_energy_MAE_eV_per_configuration": 0.08803200242139636,
+      "H_force_component_MAE_eV_per_A": 0.008587489779994918,
+      "Cu_force_component_MAE_eV_per_A": 0.004068742415011855,
+      "normalized_objective": 0.022052527837546868
+    }
+  ],
+  "references": {
+    "U0": {
+      "normalized_objective": 0.8801102467503507,
+      "aligned_energy_MAE_eV_per_configuration": 0.5266100186307385,
+      "raw_energy_MAE_eV_per_configuration": 1.3993896407026827,
+      "H_force_component_MAE_eV_per_A": 0.03718708153288133,
+      "Cu_force_component_MAE_eV_per_A": 0.01953753842823007
+    },
+    "Full_LoRA": {
+      "raw_energy_MAE_eV_per_configuration": 1.5200001984360954,
+      "aligned_energy_MAE_eV_per_configuration": 0.09528996192693039,
+      "H_force_component_MAE_eV_per_A": 0.008337716930212954,
+      "Cu_force_component_MAE_eV_per_A": 0.004051841341777217,
+      "normalized_objective": 0.024036299799603582
+    }
+  }
+}
