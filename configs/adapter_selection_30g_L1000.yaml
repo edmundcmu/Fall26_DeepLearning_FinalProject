@@ -172,7 +172,7 @@ selection:
   # then r of the R groups, s of the S groups and a of the A groups (src.random_masks). Draw
   # the masks before any probe response of this protocol is inspected:
   #   python -m src.random_masks --config configs/adapter_selection_30g_L1000.yaml \
-  #       --costs <probes out>/manifest.json --out experiments/random_lora_30g
+  #       --costs <probes out>/manifest.json --out experiments_30groups/random_lora_30g
   random_mask_seed: 20261203
   n_random_masks: 3
   random_mask_method: maximal_uniform  # [proposed] uniform over the maximal masks, as six groups

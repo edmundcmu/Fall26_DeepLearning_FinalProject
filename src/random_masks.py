@@ -24,9 +24,9 @@ so every maximal mask has probability (masks of its type / N) * prod 1 / C(size,
 lists the population by type for either method.
 
     python -m src.random_masks --config configs/adapter_selection_30g_L1000.yaml \
-        --costs <probes out>/manifest.json --out experiments/random_lora_30g [--check]
+        --costs <probes out>/manifest.json --out experiments_30groups/random_lora_30g [--check]
     python -m src.random_masks --config configs/adapter_selection_30g_L1000.yaml \
-        --costs <probes out>/manifest.json --out experiments/random_lora_30g_fill \
+        --costs <probes out>/manifest.json --out experiments_30groups/random_lora_30g_fill \
         --method random_order_fill
 
 --costs is the manifest.json that src.probes writes before its first probe (the real
