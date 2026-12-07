@@ -64,6 +64,11 @@ FA-JOINT_s42    --mask runs/selection/FA-JOINT.json --seed 42
   verified against the locked sampling seed and budget.
 - `--mask runs/selection/<method>.json`: a mask chosen by `src.selection` (FA-JOINT,
   FA-Independent, Force-Gradient, Random_0k). Its budget and parameter count are verified.
+- `--budget 17152`, with `--mask`: the mask was selected under another parameter budget than
+  config `selection.parameter_budget` (the tighter-budget runs; of the 343,040 adapter
+  parameters, 5% is 17,152, 10% 34,304, 25% 85,760). Give the same count to `src.selection
+  --budget` and `src.random_masks --budget`. The mask file must record exactly this budget, and
+  its groups must fit in it. Put each budget in its own suite directory.
 - `--seed 42`: a repeat with another training seed. The locked protocol has one seed (41), so add
   repeats for every method or for none.
 

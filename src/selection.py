@@ -11,6 +11,12 @@ and every probe the run needs is loaded before anything is written to --out.
         [--random-manifest <masks>/mask_manifest.json [more manifests]]
         [--seeds 41] [--config configs/adapter_selection.yaml]   (default: src.data.DEFAULT_CONFIG,
         [--workers 8] [--enumeration auto | all | reported | none]  thirty groups, a <= 10)
+        [--budget 17152]
+
+--budget (default: config selection.parameter_budget) runs every selector, Random mask,
+enumeration and sensitivity check at another parameter budget, a parameter count (17,152 is
+5% of the 343,040 adapter parameters). The selection files record it; src.train --budget and
+src.random_masks --budget must give the same count. Give each budget its own --out.
 
 Diagnostic enumeration (enumeration.json): up to ENUMERATION_MAX_GROUPS groups, J(S) of every
 feasible subset (ExactEnumerator, seconds). Beyond (the 30-group config), J(S) of every
@@ -991,6 +997,8 @@ def main(argv=None) -> None:
                              "sensitivity fit (all), the reported selection only, or none; auto: all "
                              f"up to {ENUMERATION_MAX_GROUPS} groups (seconds), reported beyond "
                              "(CPU-hours each)")
+    parser.add_argument("--budget", type=int,
+                        help="parameter budget, a parameter count (default: config selection.parameter_budget)")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1,
                         help="processes for the maximal-set enumeration of more than "
                              f"{ENUMERATION_MAX_GROUPS} groups (default: every CPU)")
@@ -998,7 +1006,9 @@ def main(argv=None) -> None:
 
     cfg = yaml.safe_load(args.config.read_text())
     sel = cfg["selection"]
-    budget = int(sel["parameter_budget"])
+    if args.budget is not None and args.budget <= 0:
+        parser.error("--budget must be a positive parameter count")
+    budget = int(sel["parameter_budget"]) if args.budget is None else args.budget
     config_seeds = [int(s) for s in cfg["probe"]["seeds"]]
     seeds = resolve_probe_seeds(config_seeds, args.seeds)
     fit_sets = [tuple(f) for f in sel["fit_sets"]]
@@ -1036,6 +1046,9 @@ def main(argv=None) -> None:
     except FileNotFoundError as err:
         raise FileNotFoundError(f"{err}. Nothing was written; probe seeds still running can be "
                                 f"left out with --seeds {seeds[0]}") from None
+    adapter_params = int(bank_for(seeds[0], fit_sets[0]).cost.sum())  # every config group
+    print(f"Budget {budget:,} of {adapter_params:,} adapter parameters ({budget / adapter_params:.1%}, "
+          f"{'--budget' if args.budget is not None else 'config selection.parameter_budget'})", flush=True)
     scores = None
     if args.gradient_scores:
         scores = {g: v["score"] for g, v in json.loads(args.gradient_scores.read_text())["scores"].items()}
@@ -1108,7 +1121,9 @@ def main(argv=None) -> None:
 
     singles = singleton_a(results["FA-Independent"])
     summary = {
-        "budget": budget, "probe_seed": seeds[0], "fit_set": list(fit_sets[0]),
+        "budget": budget, "adapter_params": adapter_params,
+        "budget_source": "--budget" if args.budget is not None else "config selection.parameter_budget",
+        "probe_seed": seeds[0], "fit_set": list(fit_sets[0]),
         "probe_protocol_sha256": protocol, "probe_steps": int(cfg["probe"]["steps"]),
         "probe_seeds_used": seeds,
         "probe_seeds_skipped": [s for s in config_seeds if s not in seeds],  # stability not checked

@@ -183,3 +183,49 @@ def test_written_masks_are_read_by_train_and_the_command_reproduces(tmp_path):
     with pytest.raises(ValueError, match="method"):
         main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(fill), "--check",
               "--method", "maximal_uniform"])
+
+
+@pytest.mark.parametrize("budget, population", [
+    (14336, 145),  # FA-JOINT-stop's R9 + A9: one R and one A (100 masks) or two A (45)
+    (17152, 190),  # 5% of 343,040: also two R groups (45 more); no S group fits
+])
+def test_budget_option_draws_the_masks_for_another_budget(tmp_path, budget, population):
+    from src.train import groups_from_mask
+
+    cfg, costs = thirty_costs()
+    costs_file = tmp_path / "manifest.json"
+    costs_file.write_text(json.dumps(probe_manifest(cfg, costs)))
+    out = tmp_path / "masks"
+    main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(out), "--budget", str(budget)])
+    manifest = json.loads((out / "mask_manifest.json").read_text())
+    assert manifest["budget"] == budget and manifest["population"] == population
+    assert manifest["mask_sampling_seed"] == cfg["selection"]["random_mask_seed"]
+    assert len(manifest["masks"]) == cfg["selection"]["n_random_masks"]
+    for mask in manifest["masks"]:
+        path = out / f"{mask['name']}.json"
+        written = json.loads(path.read_text())
+        assert written["group_ids"] == mask["groups"] and written["budget"] == budget
+        assert written["total_params"] == mask["trainable_parameters"] <= budget
+        # src.train reads it only under its own budget (src.train --budget)
+        with pytest.raises(ValueError, match="selected under budget"):
+            groups_from_mask(path, None, cfg)
+        assert groups_from_mask(path, None, cfg, budget)[0] == mask["groups"]
+    main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(out), "--budget", str(budget),
+          "--check"])
+    with pytest.raises(ValueError, match="budget"):  # --check without --budget: the configured one
+        main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(out), "--check"])
+
+
+def test_budget_option_refuses_a_malformed_budget(tmp_path):
+    cfg, costs = thirty_costs()
+    costs_file = tmp_path / "manifest.json"
+    costs_file.write_text(json.dumps(probe_manifest(cfg, costs)))
+    for bad in ("5%", "0.5", "five"):  # a parameter count only
+        with pytest.raises(SystemExit):
+            main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(tmp_path / "x"),
+                  "--budget", bad])
+    for bad in ("0", "-17152"):
+        with pytest.raises(ValueError, match="positive"):
+            main(["--config", str(CFG_30), "--costs", str(costs_file), "--out", str(tmp_path / "x"),
+                  "--budget", bad])
+    assert not (tmp_path / "x").exists()

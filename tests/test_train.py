@@ -196,6 +196,17 @@ def test_cli_guards(tmp_path):
                   ["--groups", "all", "--mask", str(MANIFEST), "--run", "random_01"]):
         with pytest.raises(SystemExit):
             main(base + extra + ["--out", str(tmp_path / "new")])
+    # --budget: only with --mask, a positive count, and the one the mask file records (checked
+    # before the checkpoint is read; the default config is the thirty-group one, budget 171,520)
+    half = tmp_path / "FA-JOINT.json"
+    half.write_text(json.dumps({"method": "FA-JOINT", "group_ids": ["R9", "A9"], "total_params": 14336,
+                                "budget": 171520}))
+    for extra in (["--groups", "all", "--budget", "17152"],
+                  ["--mask", str(half), "--budget", "5%"],
+                  ["--mask", str(half), "--budget", "0"],
+                  ["--mask", str(half), "--budget", "17152"]):
+        with pytest.raises(SystemExit):
+            main(base + extra + ["--out", str(tmp_path / "new")])
     assert not (tmp_path / "new").exists()
 
 
@@ -231,9 +242,30 @@ def test_selection_result_gives_its_groups(cfg, tmp_path):
     (tmp_path / "FA-JOINT.json").write_text(json.dumps(result))
     groups, record = groups_from_mask(tmp_path / "FA-JOINT.json", None, cfg)
     assert groups == ["R_early", "A_late"] and record == {"kind": "selection_result", "method": "FA-JOINT",
-                                                          "params": 71680}
+                                                          "params": 71680, "budget": 171520}
     with pytest.raises(ValueError, match="--run"):
         groups_from_mask(tmp_path / "FA-JOINT.json", "random_01", cfg)
     (tmp_path / "other.json").write_text(json.dumps({**result, "budget": 1}))
     with pytest.raises(ValueError, match="budget"):
         groups_from_mask(tmp_path / "other.json", None, cfg)
+
+
+def test_selection_result_under_another_budget(cfg, tmp_path):
+    path = tmp_path / "FA-JOINT.json"
+    path.write_text(json.dumps({"method": "FA-JOINT", "group_ids": ["R_early"], "total_params": 39680,
+                                "budget": 85760}))
+    with pytest.raises(ValueError, match="budget"):  # the config budget, 171,520
+        groups_from_mask(path, None, cfg)
+    with pytest.raises(ValueError, match="budget"):
+        groups_from_mask(path, None, cfg, 34304)
+    assert groups_from_mask(path, None, cfg, 85760)[1]["budget"] == 85760
+    over = tmp_path / "over.json"  # a file whose groups do not fit the budget it records
+    over.write_text(json.dumps({"method": "FA-JOINT", "group_ids": ["R_early"], "total_params": 39680,
+                                "budget": 39679}))
+    with pytest.raises(ValueError, match="more than its budget"):
+        groups_from_mask(over, None, cfg, 39679)
+
+
+def test_mask_manifest_under_another_budget_is_refused(cfg):
+    with pytest.raises(ValueError, match="budget"):
+        groups_from_mask(MANIFEST, "random_01", cfg, 17152)

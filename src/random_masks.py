@@ -32,6 +32,12 @@ lists the population by type for either method.
 --costs is the manifest.json that src.probes writes before its first probe (the real
 adapters' trainable_params; --u0-only is enough). It holds no probe response.
 
+--budget (default: config selection.parameter_budget) draws the masks for another parameter
+count, with the same seed and count of masks: the Random control of a comparison at a tighter
+budget (src.selection --budget, src.train --budget). --check takes the same --budget.
+    python -m src.random_masks --costs <probes out>/manifest.json --budget 17152 \
+        --out experiments_30groups/random_lora_30g_b17152
+
 Output (never overwritten): mask_manifest.json (method, seed, population, types, masks) and
 one <name>.json per mask in the selection-result format that src.train --mask reads; src.train
 checks its parameter count against the model. src.selection --random-manifest reads the
@@ -237,6 +243,9 @@ def main(argv=None) -> None:
     parser.add_argument("--method", choices=METHODS,
                         help="default: config selection.random_mask_method (maximal_uniform if absent); "
                              "with --check, the method recorded in --out")
+    parser.add_argument("--budget", type=int,
+                        help="parameter budget of the masks (default: config selection.parameter_budget); "
+                             "another value is the Random control of a comparison at that budget")
     parser.add_argument("--check", action="store_true", help="draw again and compare with --out")
     args = parser.parse_args(argv)
 
@@ -244,6 +253,10 @@ def main(argv=None) -> None:
     sel, groups = cfg["selection"], list(cfg["adapters"]["groups"])
     costs = costs_from_probe_manifest(args.costs, cfg)
     budget, seed, n = int(sel["parameter_budget"]), int(sel["random_mask_seed"]), int(sel["n_random_masks"])
+    if args.budget is not None:
+        if args.budget <= 0:
+            raise ValueError("--budget must be positive")
+        budget = args.budget
 
     if args.check:
         old = json.loads((args.out / "mask_manifest.json").read_text())
@@ -261,7 +274,7 @@ def main(argv=None) -> None:
                      "costs_file": str(args.costs), "costs_sha256": file_sha256(args.costs),
                      "git_commit": git_commit()})
     write_masks(manifest, args.out, groups)
-    print(f"{method}; population: {manifest['population']:,} maximal masks in "
+    print(f"{method} at budget {budget:,}; population: {manifest['population']:,} maximal masks in "
           f"{len(manifest['types'])} types; {manifest['draws'] or 'n/a'} draws")
     for mask in manifest["masks"]:
         print(f"  {mask['name']}: {mask['trainable_parameters']:,} parameters, "

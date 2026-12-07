@@ -9,6 +9,9 @@ locked final_training settings, for every method (Full, Random, FA-JOINT, ...):
         --mask experiments/random_lora/mask_manifest.json --run random_03
     python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/final_s41/FA-JOINT \\
         --mask runs/selection/FA-JOINT.json
+    # a mask selected under another parameter budget names it (here 17,152, 5% of 343,040):
+    python -m src.train --checkpoint <uma-m-1p1.pt> --out runs/final_b17152_s41/FA-JOINT \\
+        --mask runs/selection_b17152/FA-JOINT.json --budget 17152
     # after an interruption, the same command with --resume continues from latest_state.pt
 
 scripts/run_suite.sh runs a list of such runs and evaluates each (docs/TRAINING.md).
@@ -359,12 +362,20 @@ class AdapterTrainer:
         return total / len(frames)
 
 
-def groups_from_mask(path: Path, run: str | None, cfg: dict) -> tuple[list[str], dict]:
+def _check_fits(path, params: int, budget: int) -> None:
+    if params > budget:
+        raise ValueError(f"{path}: holds {params:,} parameters, more than its budget {budget:,}")
+
+
+def groups_from_mask(path: Path, run: str | None, cfg: dict,
+                     budget: int | None = None) -> tuple[list[str], dict]:
     """The groups one mask file selects, and what to record about it in provenance.json.
 
-    path is either a selection result written by src.selection (<out>/<method>.json, e.g.
-    FA-JOINT.json or Random_03.json), or a Random LoRA mask manifest
-    (experiments/random_lora/mask_manifest.json), of which run names one entry.
+    path is either a selection result written by src.selection or src.random_masks
+    (<out>/<method>.json, e.g. FA-JOINT.json or Random_03.json), or a Random LoRA mask
+    manifest (experiments/random_lora/mask_manifest.json), of which run names one entry.
+    budget: the parameter budget the file must record (src.train --budget; default: config
+    selection.parameter_budget); its groups must also fit in it. The returned record holds it.
     """
     import json
 
@@ -372,30 +383,36 @@ def groups_from_mask(path: Path, run: str | None, cfg: dict) -> tuple[list[str],
 
     payload = json.loads(Path(path).read_text())
     known = list(cfg["adapters"]["groups"])
-    budget = int(cfg["selection"]["parameter_budget"])
+    if budget is None:
+        budget = int(cfg["selection"]["parameter_budget"])
+    if not ("runs" in payload or ("group_ids" in payload and "method" in payload)):
+        raise ValueError(f"{path}: neither a selection result nor a mask manifest")
+    own = int(payload["budget"])
+    if own != budget:
+        raise ValueError(f"{path}: selected under budget {own:,}, expected {budget:,} "
+                         "(config selection.parameter_budget, or --budget)")
     if "runs" in payload:  # Random LoRA mask manifest
         sel = cfg["selection"]
         if payload["mask_sampling_seed"] != sel["random_mask_seed"] or \
-                len(payload["runs"]) != sel["n_random_masks"] or payload["budget"] != budget:
+                len(payload["runs"]) != sel["n_random_masks"]:
             raise ValueError(f"{path}: mask manifest does not match the config selection section")
         if list(payload["group_costs"]) != known:
             raise ValueError(f"{path}: mask manifest groups differ from the config")
-        RandomMaskSampler.verify(payload, known, [payload["group_costs"][g] for g in known], budget)
+        RandomMaskSampler.verify(payload, known, [payload["group_costs"][g] for g in known], own)
         names = [r["name"] for r in payload["runs"]]
         if run not in names:
             raise ValueError(f"{path} is a mask manifest: --run must be one of {names}")
         entry = payload["runs"][names.index(run)]
+        _check_fits(path, entry["trainable_parameters"], budget)
         return list(entry["groups"]), {"kind": "random_mask_manifest", "run": run,
-                                       "params": entry["trainable_parameters"],
+                                       "params": entry["trainable_parameters"], "budget": own,
                                        "group_costs": payload["group_costs"]}
-    if "group_ids" in payload and "method" in payload:  # src.selection SelectionResult
-        if run is not None:
-            raise ValueError("--run only applies to a mask manifest")
-        if payload["budget"] != budget:
-            raise ValueError(f"{path}: selected under budget {payload['budget']}, config has {budget}")
-        return list(payload["group_ids"]), {"kind": "selection_result", "method": payload["method"],
-                                            "params": payload["total_params"]}
-    raise ValueError(f"{path}: neither a selection result nor a mask manifest")
+    # src.selection / src.random_masks SelectionResult
+    if run is not None:
+        raise ValueError("--run only applies to a mask manifest")
+    _check_fits(path, payload["total_params"], budget)
+    return list(payload["group_ids"]), {"kind": "selection_result", "method": payload["method"],
+                                        "params": payload["total_params"], "budget": own}
 
 
 def main(argv=None) -> None:
@@ -414,6 +431,10 @@ def main(argv=None) -> None:
     which.add_argument("--mask", type=Path,
                        help="selection result (<selection out>/<method>.json) or Random LoRA mask manifest")
     parser.add_argument("--run", help="with a mask manifest: which mask, e.g. random_03")
+    parser.add_argument("--budget", type=int,
+                        help="with --mask: the parameter budget (a parameter count, e.g. 17152) the mask "
+                             "was selected under; the mask file must record it (default: config "
+                             "selection.parameter_budget)")
     parser.add_argument("--out", type=Path, required=True, help="run directory")
     parser.add_argument("--seed", type=int, help="default: final_training.repeat_seeds[0]")
     parser.add_argument("--max-updates", type=int, help="default: final_training.max_updates")
@@ -430,12 +451,16 @@ def main(argv=None) -> None:
         parser.error(f"{args.out} already holds a training run; pass --resume to continue it")
     if args.run is not None and args.mask is None:
         parser.error("--run needs --mask")
+    if args.budget is not None and args.mask is None:
+        parser.error("--budget needs --mask")
+    if args.budget is not None and args.budget <= 0:
+        parser.error("--budget must be a positive parameter count")
     cfg = yaml.safe_load(args.config.read_text())
     known = list(cfg["adapters"]["groups"])
     mask = None
     if args.mask is not None:
         try:
-            requested, mask = groups_from_mask(args.mask, args.run, cfg)
+            requested, mask = groups_from_mask(args.mask, args.run, cfg, args.budget)
         except (ValueError, KeyError) as err:
             parser.error(str(err))
     else:
@@ -487,6 +512,8 @@ def main(argv=None) -> None:
         costs = mask.get("group_costs", {})
         if any(model.param_count([g]) != c for g, c in costs.items()) or model.param_count(groups) != mask["params"]:
             raise ValueError(f"{args.mask}: parameter counts differ from this model's adapters")
+        print(f"Mask {args.mask}: {mask['params']:,} of a {mask['budget']:,}-parameter budget "
+              f"({mask['budget'] / model.param_count(known):.1%} of all adapter parameters)", flush=True)
     model.reset(groups, seed)  # fresh adapters: A from the (seed, group) stream, B = 0
     trainer = AdapterTrainer(model, objective, TrainConfig(
         max_updates=max_updates, batch_size=int(ft["batch_size"]), lr=float(ft["lr"]),
