@@ -1,0 +1,413 @@
+{
+  "method": "random_order_fill",
+  "mask_sampling_seed": 20261203,
+  "algorithm": "src.selection.RandomMaskSampler.predeclare(method='random_order_fill'): per mask, visit the groups in a random.Random(seed) order and add each one that still fits (inclusion-maximal, not uniform); repeats redrawn",
+  "budget": 85760,
+  "group_costs": {
+    "R0": 7936,
+    "R1": 7936,
+    "R2": 7936,
+    "R3": 7936,
+    "R4": 7936,
+    "R5": 7936,
+    "R6": 7936,
+    "R7": 7936,
+    "R8": 7936,
+    "R9": 7936,
+    "S0": 19968,
+    "S1": 19968,
+    "S2": 19968,
+    "S3": 19968,
+    "S4": 19968,
+    "S5": 19968,
+    "S6": 19968,
+    "S7": 19968,
+    "S8": 19968,
+    "S9": 19968,
+    "A0": 6400,
+    "A1": 6400,
+    "A2": 6400,
+    "A3": 6400,
+    "A4": 6400,
+    "A5": 6400,
+    "A6": 6400,
+    "A7": 6400,
+    "A8": 6400,
+    "A9": 6400
+  },
+  "cost_classes": [
+    {
+      "cost": 7936,
+      "groups": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9"
+      ]
+    },
+    {
+      "cost": 19968,
+      "groups": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7",
+        "S8",
+        "S9"
+      ]
+    },
+    {
+      "cost": 6400,
+      "groups": [
+        "A0",
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "A7",
+        "A8",
+        "A9"
+      ]
+    }
+  ],
+  "population": 3373725,
+  "types": [
+    {
+      "counts": [
+        0,
+        1,
+        10
+      ],
+      "params": 83968,
+      "masks": 10
+    },
+    {
+      "counts": [
+        0,
+        2,
+        7
+      ],
+      "params": 84736,
+      "masks": 5400
+    },
+    {
+      "counts": [
+        0,
+        3,
+        4
+      ],
+      "params": 85504,
+      "masks": 25200
+    },
+    {
+      "counts": [
+        0,
+        4,
+        0
+      ],
+      "params": 79872,
+      "masks": 210
+    },
+    {
+      "counts": [
+        1,
+        1,
+        9
+      ],
+      "params": 85504,
+      "masks": 1000
+    },
+    {
+      "counts": [
+        1,
+        2,
+        5
+      ],
+      "params": 79872,
+      "masks": 113400
+    },
+    {
+      "counts": [
+        1,
+        3,
+        2
+      ],
+      "params": 80640,
+      "masks": 54000
+    },
+    {
+      "counts": [
+        2,
+        0,
+        10
+      ],
+      "params": 79872,
+      "masks": 45
+    },
+    {
+      "counts": [
+        2,
+        1,
+        7
+      ],
+      "params": 80640,
+      "masks": 54000
+    },
+    {
+      "counts": [
+        2,
+        2,
+        4
+      ],
+      "params": 81408,
+      "masks": 425250
+    },
+    {
+      "counts": [
+        2,
+        3,
+        1
+      ],
+      "params": 82176,
+      "masks": 54000
+    },
+    {
+      "counts": [
+        3,
+        0,
+        9
+      ],
+      "params": 81408,
+      "masks": 1200
+    },
+    {
+      "counts": [
+        3,
+        1,
+        6
+      ],
+      "params": 82176,
+      "masks": 252000
+    },
+    {
+      "counts": [
+        3,
+        2,
+        3
+      ],
+      "params": 82944,
+      "masks": 648000
+    },
+    {
+      "counts": [
+        3,
+        3,
+        0
+      ],
+      "params": 83712,
+      "masks": 14400
+    },
+    {
+      "counts": [
+        4,
+        0,
+        8
+      ],
+      "params": 82944,
+      "masks": 9450
+    },
+    {
+      "counts": [
+        4,
+        1,
+        5
+      ],
+      "params": 83712,
+      "masks": 529200
+    },
+    {
+      "counts": [
+        4,
+        2,
+        2
+      ],
+      "params": 84480,
+      "masks": 425250
+    },
+    {
+      "counts": [
+        5,
+        0,
+        7
+      ],
+      "params": 84480,
+      "masks": 30240
+    },
+    {
+      "counts": [
+        5,
+        1,
+        4
+      ],
+      "params": 85248,
+      "masks": 529200
+    },
+    {
+      "counts": [
+        5,
+        2,
+        0
+      ],
+      "params": 79616,
+      "masks": 11340
+    },
+    {
+      "counts": [
+        6,
+        0,
+        5
+      ],
+      "params": 79616,
+      "masks": 52920
+    },
+    {
+      "counts": [
+        6,
+        1,
+        2
+      ],
+      "params": 80384,
+      "masks": 94500
+    },
+    {
+      "counts": [
+        7,
+        0,
+        4
+      ],
+      "params": 81152,
+      "masks": 25200
+    },
+    {
+      "counts": [
+        7,
+        1,
+        1
+      ],
+      "params": 81920,
+      "masks": 12000
+    },
+    {
+      "counts": [
+        8,
+        0,
+        3
+      ],
+      "params": 82688,
+      "masks": 5400
+    },
+    {
+      "counts": [
+        8,
+        1,
+        0
+      ],
+      "params": 83456,
+      "masks": 450
+    },
+    {
+      "counts": [
+        9,
+        0,
+        2
+      ],
+      "params": 84224,
+      "masks": 450
+    },
+    {
+      "counts": [
+        10,
+        0,
+        1
+      ],
+      "params": 85760,
+      "masks": 10
+    }
+  ],
+  "draws": null,
+  "masks": [
+    {
+      "name": "RandomFill_01",
+      "groups": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R8",
+        "R9",
+        "S7",
+        "A5",
+        "A8"
+      ],
+      "trainable_parameters": 80384,
+      "counts": [
+        6,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "RandomFill_02",
+      "groups": [
+        "R1",
+        "S2",
+        "S4",
+        "S6",
+        "A4",
+        "A6"
+      ],
+      "trainable_parameters": 80640,
+      "counts": [
+        1,
+        3,
+        2
+      ]
+    },
+    {
+      "name": "RandomFill_03",
+      "groups": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "S4",
+        "S9",
+        "A4",
+        "A8"
+      ],
+      "trainable_parameters": 84480,
+      "counts": [
+        4,
+        2,
+        2
+      ]
+    }
+  ],
+  "config": "configs/adapter_selection_30g_L1000_b25.yaml",
+  "config_sha256": "2b13bc0a613e1da9d7f46a5c0be3516e6ea85e6c7f7283ab04922f60027452f3",
+  "costs_file": "runs/probes_30g_L1000/manifest.json",
+  "costs_sha256": "265651f96a6bbd55b3f968a884f58e2b982a1d7d8f5985baa0c3335351c8cdc1",
+  "git_commit": "dacb2abbe866e027fd0379685a47bf3e6d2b34a1"
+}

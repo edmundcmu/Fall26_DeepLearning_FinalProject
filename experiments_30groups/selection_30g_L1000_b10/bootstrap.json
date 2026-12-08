@@ -1,0 +1,1028 @@
+{
+  "resamples": 1000,
+  "seed": 11785,
+  "unit": "fit-set frame",
+  "fit_set": [
+    "probe_pool"
+  ],
+  "selections": {
+    "FA-JOINT": [
+      {
+        "groups": [
+          "R9",
+          "A6",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 516,
+        "fraction": 0.516
+      },
+      {
+        "groups": [
+          "R1",
+          "R9",
+          "A8",
+          "A9"
+        ],
+        "count": 162,
+        "fraction": 0.162
+      },
+      {
+        "groups": [
+          "R0",
+          "R1",
+          "R9",
+          "A9"
+        ],
+        "count": 71,
+        "fraction": 0.071
+      },
+      {
+        "groups": [
+          "R1",
+          "R9",
+          "A7",
+          "A9"
+        ],
+        "count": 34,
+        "fraction": 0.034
+      },
+      {
+        "groups": [
+          "R9",
+          "A2",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 34,
+        "fraction": 0.034
+      },
+      {
+        "groups": [
+          "R9",
+          "A2",
+          "A6",
+          "A8",
+          "A9"
+        ],
+        "count": 23,
+        "fraction": 0.023
+      },
+      {
+        "groups": [
+          "R9",
+          "A2",
+          "A6",
+          "A7",
+          "A9"
+        ],
+        "count": 18,
+        "fraction": 0.018
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 15,
+        "fraction": 0.015
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A2",
+          "A8",
+          "A9"
+        ],
+        "count": 14,
+        "fraction": 0.014
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A2",
+          "A7",
+          "A9"
+        ],
+        "count": 14,
+        "fraction": 0.014
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A6",
+          "A7",
+          "A9"
+        ],
+        "count": 13,
+        "fraction": 0.013
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A2",
+          "A6",
+          "A9"
+        ],
+        "count": 12,
+        "fraction": 0.012
+      },
+      {
+        "groups": [
+          "R9",
+          "A5",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 10,
+        "fraction": 0.01
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A6",
+          "A8",
+          "A9"
+        ],
+        "count": 9,
+        "fraction": 0.009
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A7",
+          "A9"
+        ],
+        "count": 6,
+        "fraction": 0.006
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A1",
+          "A8",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A2",
+          "A5",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A6",
+          "A7",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R9",
+          "A2",
+          "A5",
+          "A7",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A8",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A2",
+          "A6",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A6",
+          "A8",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A5",
+          "A6",
+          "A7",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A5",
+          "A7",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A2",
+          "A5",
+          "A6",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A3",
+          "A6",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A1",
+          "A6",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A2",
+          "A5",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A1",
+          "A2",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A5",
+          "A8",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A4",
+          "A5",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A6",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A2",
+          "A3",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A5",
+          "A6",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A1",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A2",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A1",
+          "A7",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A3",
+          "A5",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A1",
+          "A5",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A5",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A3",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A5",
+          "A7",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A5",
+          "A6",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      }
+    ],
+    "FA-JOINT-prune": [
+      {
+        "groups": [
+          "R9",
+          "A6",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 251,
+        "fraction": 0.251
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A6",
+          "A9"
+        ],
+        "count": 243,
+        "fraction": 0.243
+      },
+      {
+        "groups": [
+          "R1",
+          "R9",
+          "A8",
+          "A9"
+        ],
+        "count": 162,
+        "fraction": 0.162
+      },
+      {
+        "groups": [
+          "R0",
+          "R1",
+          "R9",
+          "A9"
+        ],
+        "count": 71,
+        "fraction": 0.071
+      },
+      {
+        "groups": [
+          "R1",
+          "R9",
+          "A7",
+          "A9"
+        ],
+        "count": 34,
+        "fraction": 0.034
+      },
+      {
+        "groups": [
+          "R9",
+          "A2",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 25,
+        "fraction": 0.025
+      },
+      {
+        "groups": [
+          "R9",
+          "A2",
+          "A6",
+          "A8",
+          "A9"
+        ],
+        "count": 23,
+        "fraction": 0.023
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A2",
+          "A9"
+        ],
+        "count": 21,
+        "fraction": 0.021
+      },
+      {
+        "groups": [
+          "R9",
+          "A2",
+          "A6",
+          "A7",
+          "A9"
+        ],
+        "count": 18,
+        "fraction": 0.018
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A2",
+          "A8",
+          "A9"
+        ],
+        "count": 14,
+        "fraction": 0.014
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A2",
+          "A7",
+          "A9"
+        ],
+        "count": 14,
+        "fraction": 0.014
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A6",
+          "A7",
+          "A9"
+        ],
+        "count": 13,
+        "fraction": 0.013
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A2",
+          "A6",
+          "A9"
+        ],
+        "count": 12,
+        "fraction": 0.012
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 10,
+        "fraction": 0.01
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A6",
+          "A8",
+          "A9"
+        ],
+        "count": 9,
+        "fraction": 0.009
+      },
+      {
+        "groups": [
+          "R0",
+          "R3",
+          "R9",
+          "A9"
+        ],
+        "count": 9,
+        "fraction": 0.009
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A5",
+          "A9"
+        ],
+        "count": 8,
+        "fraction": 0.008
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A7",
+          "A9"
+        ],
+        "count": 6,
+        "fraction": 0.006
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A1",
+          "A9"
+        ],
+        "count": 6,
+        "fraction": 0.006
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A1",
+          "A8",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A2",
+          "A5",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A6",
+          "A7",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R9",
+          "A2",
+          "A5",
+          "A7",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R9",
+          "A5",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R0",
+          "R9",
+          "A8",
+          "A9"
+        ],
+        "count": 3,
+        "fraction": 0.003
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A2",
+          "A6",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A6",
+          "A8",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A5",
+          "A6",
+          "A7",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A5",
+          "A7",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A2",
+          "A5",
+          "A6",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A3",
+          "A6",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A1",
+          "A6",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A2",
+          "A5",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A1",
+          "A2",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A5",
+          "A8",
+          "A9"
+        ],
+        "count": 2,
+        "fraction": 0.002
+      },
+      {
+        "groups": [
+          "R9",
+          "A4",
+          "A5",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R7",
+          "R9",
+          "A6",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A2",
+          "A3",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A5",
+          "A6",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A2",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R7",
+          "R9",
+          "A2",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A1",
+          "A7",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A3",
+          "A5",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A1",
+          "A5",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A3",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A1",
+          "A5",
+          "A7",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A0",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      },
+      {
+        "groups": [
+          "R9",
+          "A5",
+          "A6",
+          "A8",
+          "A9"
+        ],
+        "count": 1,
+        "fraction": 0.001
+      }
+    ],
+    "FA-Independent": [
+      {
+        "groups": [
+          "R5",
+          "R7",
+          "R8",
+          "R9"
+        ],
+        "count": 734,
+        "fraction": 0.734
+      },
+      {
+        "groups": [
+          "R7",
+          "R8",
+          "R9",
+          "A9"
+        ],
+        "count": 266,
+        "fraction": 0.266
+      }
+    ]
+  }
+}

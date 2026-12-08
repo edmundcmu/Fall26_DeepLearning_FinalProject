@@ -1,0 +1,83 @@
+{
+  "method": "RandomFill_01",
+  "group_ids": [
+    "R1",
+    "R2",
+    "R4",
+    "R5",
+    "R8",
+    "R9",
+    "S7",
+    "A5",
+    "A8"
+  ],
+  "mask": [
+    0,
+    1,
+    1,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0
+  ],
+  "total_params": 80384,
+  "budget": 85760,
+  "coefficients": {},
+  "J_selector_dev": null,
+  "J_empty": null,
+  "fit_set": [],
+  "probe_seed": null,
+  "log": [
+    {
+      "name": "RandomFill_01",
+      "groups": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R8",
+        "R9",
+        "S7",
+        "A5",
+        "A8"
+      ],
+      "trainable_parameters": 80384,
+      "counts": [
+        6,
+        1,
+        2
+      ],
+      "sampler": "src.random_masks",
+      "method": "random_order_fill",
+      "mask_sampling_seed": 20261203,
+      "population": 3373725
+    }
+  ],
+  "inputs_sha256": {
+    "mask_manifest.json": "f05bf6fc8a35573b0441864b053affb3e6c15870f518e7de2b6253763c80c271"
+  },
+  "coefficient_upper_bound": 1.0
+}
