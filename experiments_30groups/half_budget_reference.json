@@ -1,0 +1,293 @@
+{
+  "description": "Half-budget (50%) thirty-group final runs, seed 41, best checkpoint on checkpoint_val (final report Table 2). H/Cu in eV/A, E = aligned energy MAE in eV/configuration, objective = normalized objective; checkpoint_val_objective_by_step from training.jsonl val_loss. Used by src.proxy_validation analyze as the 'final' targets and for the reproducibility check.",
+  "config": "configs/adapter_selection_30g_L1000.yaml",
+  "seed": 41,
+  "runs": {
+    "FA-JOINT": {
+      "mask": "experiments_30groups/selection_30g_L1000/FA-JOINT.json",
+      "groups": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R8",
+        "R9",
+        "S4",
+        "S5",
+        "S9",
+        "A0",
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "A7",
+        "A8",
+        "A9"
+      ],
+      "params": 171520,
+      "best_step": 27000,
+      "H_force_mae": 0.008411016177794295,
+      "Cu_force_mae": 0.0049403917647147565,
+      "energy_mae": 0.1181207802346733,
+      "objective": 0.03258845197100948,
+      "checkpoint_val_objective_by_step": {
+        "1125": 0.15639409596160908,
+        "2250": 0.10071161228354922
+      }
+    },
+    "FA-Independent": {
+      "mask": "experiments_30groups/selection_30g_L1000/FA-Independent.json",
+      "groups": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "S4",
+        "A0",
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "A7",
+        "A8",
+        "A9"
+      ],
+      "params": 163328,
+      "best_step": 27000,
+      "H_force_mae": 0.008592275276547703,
+      "Cu_force_mae": 0.004214185553516771,
+      "energy_mae": 0.08604497121619038,
+      "objective": 0.021617626535474218,
+      "checkpoint_val_objective_by_step": {
+        "1125": 0.15050866941279306,
+        "2250": 0.09263731701813016
+      }
+    },
+    "Force-Gradient": {
+      "mask": "experiments_30groups/selection_30g_L1000/Force-Gradient.json",
+      "groups": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "S7",
+        "S9",
+        "A0",
+        "A1",
+        "A2",
+        "A3",
+        "A5",
+        "A6",
+        "A7",
+        "A8",
+        "A9"
+      ],
+      "params": 168960,
+      "best_step": 27000,
+      "H_force_mae": 0.008596615815241973,
+      "Cu_force_mae": 0.004185544458258149,
+      "energy_mae": 0.09107007071169139,
+      "objective": 0.02283667338825413,
+      "checkpoint_val_objective_by_step": {
+        "1125": 0.14412179096806896,
+        "2250": 0.08215567936267304
+      }
+    },
+    "Random_01": {
+      "mask": "experiments_30groups/random_lora_30g/Random_01.json",
+      "groups": [
+        "R0",
+        "R2",
+        "R4",
+        "R8",
+        "S0",
+        "S1",
+        "S4",
+        "S5",
+        "S8",
+        "A1",
+        "A5",
+        "A6",
+        "A7",
+        "A8",
+        "A9"
+      ],
+      "params": 169984,
+      "best_step": 27000,
+      "H_force_mae": 0.008311172238103586,
+      "Cu_force_mae": 0.004138066218567461,
+      "energy_mae": 0.1134143001827247,
+      "objective": 0.027936869046580454,
+      "checkpoint_val_objective_by_step": {
+        "1125": 0.19561613657353444,
+        "2250": 0.10628333347426397
+      }
+    },
+    "Random_02": {
+      "mask": "experiments_30groups/random_lora_30g/Random_02.json",
+      "groups": [
+        "R2",
+        "R3",
+        "R4",
+        "R6",
+        "R7",
+        "R9",
+        "S0",
+        "S2",
+        "S3",
+        "S6",
+        "A0",
+        "A3",
+        "A4",
+        "A7",
+        "A8",
+        "A9"
+      ],
+      "params": 165888,
+      "best_step": 22500,
+      "H_force_mae": 0.00875288662492916,
+      "Cu_force_mae": 0.0043247908025592086,
+      "energy_mae": 0.09019009271795017,
+      "objective": 0.02386279989564185,
+      "checkpoint_val_objective_by_step": {
+        "1125": 0.15411545488722503,
+        "2250": 0.09555242687855586
+      }
+    },
+    "Random_03": {
+      "mask": "experiments_30groups/random_lora_30g/Random_03.json",
+      "groups": [
+        "R2",
+        "R4",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "S0",
+        "S3",
+        "S4",
+        "S5",
+        "S9",
+        "A1",
+        "A2",
+        "A6"
+      ],
+      "params": 166656,
+      "best_step": 27000,
+      "H_force_mae": 0.008615507751262888,
+      "Cu_force_mae": 0.004227437012749894,
+      "energy_mae": 0.09853414709859548,
+      "objective": 0.024714974957866436,
+      "checkpoint_val_objective_by_step": {
+        "1125": 0.14975133173948404,
+        "2250": 0.09988953837168642
+      }
+    },
+    "RandomFill_01": {
+      "mask": "experiments_30groups/random_lora_30g_fill/RandomFill_01.json",
+      "groups": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R8",
+        "R9",
+        "S1",
+        "S3",
+        "S4",
+        "S7",
+        "A0",
+        "A1",
+        "A2",
+        "A5",
+        "A8",
+        "A9"
+      ],
+      "params": 165888,
+      "best_step": 27000,
+      "H_force_mae": 0.008885672031452721,
+      "Cu_force_mae": 0.004040518438629121,
+      "energy_mae": 0.08425673287759214,
+      "objective": 0.021238015148068185,
+      "checkpoint_val_objective_by_step": {
+        "1125": 0.15346698038688295,
+        "2250": 0.09902699812855972
+      }
+    },
+    "RandomFill_02": {
+      "mask": "experiments_30groups/random_lora_30g_fill/RandomFill_02.json",
+      "groups": [
+        "R0",
+        "R1",
+        "R5",
+        "R8",
+        "R9",
+        "S2",
+        "S4",
+        "S6",
+        "S8",
+        "S9",
+        "A1",
+        "A4",
+        "A5",
+        "A6",
+        "A8"
+      ],
+      "params": 171520,
+      "best_step": 22500,
+      "H_force_mae": 0.008175591783284055,
+      "Cu_force_mae": 0.004480426541305032,
+      "energy_mae": 0.09194255848705224,
+      "objective": 0.024210151796978302,
+      "checkpoint_val_objective_by_step": {
+        "1125": 0.16501054690469885,
+        "2250": 0.10418101903166405
+      }
+    },
+    "RandomFill_03": {
+      "mask": "experiments_30groups/random_lora_30g_fill/RandomFill_03.json",
+      "groups": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R7",
+        "S3",
+        "S4",
+        "S5",
+        "S8",
+        "S9",
+        "A1",
+        "A2",
+        "A4",
+        "A8",
+        "A9"
+      ],
+      "params": 171520,
+      "best_step": 27000,
+      "H_force_mae": 0.008281216461460433,
+      "Cu_force_mae": 0.005171042931179988,
+      "energy_mae": 0.11985374273218997,
+      "objective": 0.03448068205920436,
+      "checkpoint_val_objective_by_step": {
+        "1125": 0.18702515805876618,
+        "2250": 0.1113471791707838
+      }
+    }
+  }
+}

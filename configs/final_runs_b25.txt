@@ -1,0 +1,24 @@
+# Final training runs at the 25% (85,760) budget for scripts/run_suite.sh (docs/TIGHT_BUDGET.md).
+# Run with the budget config (the suite refuses another config once started):
+#   SELECTION_CONFIG=configs/adapter_selection_30g_L1000_b25.yaml \
+#     nohup bash scripts/run_suite.sh runs/final_30g_b25_s41 configs/final_runs_b25.txt > /dev/null 2>&1 &
+# Every mask file is written by scripts/prep_tight_budgets.sh (CPU, from the existing probes).
+# The SH winner, the best of SH rung 0 and RS-58 are NOT here: src.successive_halving trains them
+# (their short runs are the prefixes of their final runs).
+#
+# run_suite allows only APPENDING lines at the end of this file (it compares byte prefixes), so
+# later runs are listed here and copied to the end when the team decides to run them:
+#   Tier 2, once src.loo_ablation select has written the mask:
+#     LOO-Knapsack   --mask experiments_30groups/loo_b25/LOO-Knapsack.json
+#   Tier 3, if time allows, in this order (skip FA-Independent if its mask equals FA-JOINT's):
+#     RandomFill_01  --mask experiments_30groups/random_lora_30g_fill_b25/RandomFill_01.json
+#     FA-Independent --mask experiments_30groups/selection_30g_L1000_b25/FA-Independent.json
+#     RandomFill_02  --mask experiments_30groups/random_lora_30g_fill_b25/RandomFill_02.json
+#     RandomFill_03  --mask experiments_30groups/random_lora_30g_fill_b25/RandomFill_03.json
+#
+# Tier 1 (never dropped): the original selectors and the Random control.
+FA-JOINT        --mask experiments_30groups/selection_30g_L1000_b25/FA-JOINT.json
+Force-Gradient  --mask experiments_30groups/selection_30g_L1000_b25/Force-Gradient.json
+Random_01       --mask experiments_30groups/random_lora_30g_b25/Random_01.json
+Random_02       --mask experiments_30groups/random_lora_30g_b25/Random_02.json
+Random_03       --mask experiments_30groups/random_lora_30g_b25/Random_03.json
