@@ -3,6 +3,49 @@
 Branch `edmund/tight-budget-sh`. The decisions are fixed in advance in
 [PREREG_TIGHT_BUDGET.md](PREREG_TIGHT_BUDGET.md). This file explains what runs and how to run it.
 
+## Current plan (2026-12-08): FA-JOINT-Full-H is the primary new method
+
+The gate failed: at half budget, short-run H-force rankings ran opposite to the final ones
+(ρ = −0.67 at 1,125 updates and −0.72 at 2,250). So SH is not run (prereg addenda A2–A3). The
+primary new method is **FA-JOINT-Full-H** (addendum A4). It is FA-JOINT's selection rule, unchanged,
+applied to each group's response inside a trained Full LoRA instead of to the 50-frame probes,
+and fitted and scored on the H-force rows. The sections after this one describe the original SH
+plan and are kept for the record.
+
+The steps on the GPU host, from the deployed commit (`<release>` below):
+
+```bash
+cd ~/uma-releases/<release> && source ~/miniconda3/etc/profile.d/conda.sh && conda activate uma
+export PYTHONPATH=$PWD CKPT=/home/ubuntu/uma_cuh_baseline/checkpoints/checkpoints/uma-m-1p1.pt
+R=~/uma-data/runs
+
+# 1. Full LoRA under the thirty-group protocol (~1.9 GPU-h). Start it ONCE: run_suite has no lock.
+echo "Full-LoRA --groups all" > $R/full_lora_30g.txt
+nohup bash scripts/run_suite.sh $R/full_lora_30g_s41 $R/full_lora_30g.txt > /dev/null 2>&1 &
+
+# 2. Every group's response inside it (~30 min; a rerun skips finished groups)
+nohup python -m src.fa_joint_full responses --checkpoint $CKPT \
+    --adapters $R/full_lora_30g_s41/Full-LoRA/final_adapters.pt --out $R/fa_joint_full_responses \
+    > $R/fa_joint_full_responses.log 2>&1 &
+
+# 3. The predeclared check (CPU, seconds); --probes adds the original FA-JOINT cells
+python -m src.fa_joint_full check --responses $R/fa_joint_full_responses \
+    --probes experiments_30groups/probes_30g_L1000_s41 --out $R/fa_joint_full_responses/check.json
+
+# 4. Only if the check prints PASS: the masks (CPU, seconds), then commit them and train
+for b in b10 b25; do
+  python -m src.fa_joint_full select --responses $R/fa_joint_full_responses \
+      --config configs/adapter_selection_30g_L1000_$b.yaml --out experiments_30groups/fa_joint_full_$b
+done
+```
+
+Step 4 writes `FA-JOINT-Full-H.json` (primary), `FA-JOINT-Full.json` (every Eq. 2 row, as
+FA-JOINT), their `-prune` and `FA-Independent-` variants, and `summary.json`. The primary masks are
+trained with `scripts/run_suite.sh` like every other mask (seed 41, 27,000 updates, the budget's
+`SELECTION_CONFIG`). Check on the CPU first: with the original probes and every Eq. 2 row, `select`
+reproduces the committed FA-JOINT masks exactly, and `check` reproduces the final report's −0.15
+and 0.881.
+
 ## In one paragraph
 
 At half budget, every mask landed inside the random range: H-force MAE 8.18–8.89 meV/Å for all

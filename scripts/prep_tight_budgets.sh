@@ -53,7 +53,7 @@ for b in b10 b25; do
   [ -d "$sel" ]  || python -m src.selection --config "$cfg" --probes "$probes" --out "$sel" \
                       --gradient-scores "$probes/force_gradient.json" \
                       --random-manifest "$rnd/mask_manifest.json" "$fill/mask_manifest.json" \
-                      --enumeration reported "${workers[@]}" 2>&1 | tee "$sel.log"
+                      --enumeration reported ${workers[@]+"${workers[@]}"} 2>&1 | tee "$sel.log"
   [ -f "$pool" ] || python -m src.successive_halving pool --config "$cfg" --costs "$probes/manifest.json" \
                       --seed "$sh_seed" --exclude "$rnd/mask_manifest.json" "$fill/mask_manifest.json" \
                       --out "$pool"

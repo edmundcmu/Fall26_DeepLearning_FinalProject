@@ -1,7 +1,9 @@
-# Pre-registration: tight-budget comparison (DRAFT, not yet frozen)
+# Pre-registration: tight-budget comparison
 
-This file is frozen by committing it before the first tight-budget training run. Every later
-change goes into the addendum at the end, with a timestamp and a reason. How to run each step is in
+The body below is the version committed in `dacb2ab` (2026-12-07), before the gate runs. It is not
+edited any more: every later change is in the [addendum](#addendum) at the end, with a timestamp, a
+reason, and what had been seen. **The addendum supersedes the body** where they differ; in
+particular, the primary new method is now FA-JOINT-Full-H, not SH. How to run each step is in
 [TIGHT_BUDGET.md](TIGHT_BUDGET.md).
 
 ## Question
@@ -107,4 +109,79 @@ We also report the relative improvement over the Random mean and the rank among 
 
 ## Addendum
 
-(Empty. Each entry: timestamp, what changed, why, and whether any result had been seen.)
+Each entry: timestamp (EST), what changed, why, and what had been seen.
+
+**A1. 2026-12-07, about 23:20. RS-58 is not run.** While the gate ran 2 jobs on one GPU, each
+1,125-update stage took 451 s of training against 277 s alone (6,658 s per 27,000 updates in the
+half-budget FA-JOINT run): 2 × 277 / 451 ≈ 1.23× throughput, below the 1.4× the body requires for
+RS-58. Seen: only these timings and the reproducibility check below (FA-JOINT's checkpoint_val
+val_loss at 1,125 updates: 0.1563935 against 0.1563941 in the original log, 4 × 10⁻⁶ relative). No
+selector_dev score had been seen.
+
+**A2. 2026-12-07, 23:32. SH is no longer the primary new method.** SH searches over random masks
+with real training; it is not a cheap, model-informed selector, which is what this project asks
+about, and it costs about 5.8 GPU-h per budget. It could at most be a reference for how much a
+search can find. Decided before any gate result was seen (the gate runs were still running).
+
+**A3. 2026-12-07, after 23:32. Gate result, and SH is not run.**
+
+| | 1,125 updates | 2,250 updates | threshold |
+|---|---|---|---|
+| ρ_U (vs final H-force MAE) | −0.67 | −0.72 | ≥ 0.5 |
+| r_U (within / between SD) | 0.74 | 1.52 | < 0.5 |
+
+Neither stage passes, so the outcome is FAIL or UNDECIDED. The ceiling, which decides between
+them, is not measured yet: only the three FA final adapters are on the GPU host, and the six Random
+ones are in the release `random-lora-30groups-seed41-complete`. **Deviation:** SH-18 is not run even
+if the outcome is UNDECIDED. At half budget the short-run H-force ranking ran opposite to the final
+ranking, and seed noise was as large as the differences between masks, so SH's eliminations would
+have no basis. Its GPU time goes to FA-JOINT-Full (A4). The result itself is reported.
+
+**A4. 2026-12-08, about 00:00. The primary new method is FA-JOINT-Full-H** (`src/fa_joint_full.py`).
+- **Definition.** FA-JOINT's selection rule, unchanged: the Eq. 5 joint fit (ridge 10⁻³ relative,
+  0 ≤ a ≤ 10), J on selector_dev, greedy fill, ties. Only the responses change: q_g = f(θ + Δ_g) −
+  f(θ), where Δ_g is group g's adapters in a trained Full LoRA and every other group is off. No
+  training is involved.
+- **Rows.** FA-JOINT-Full-H fits Eq. 5 and scores J on the H-force rows only. FA-JOINT-Full uses
+  every Eq. 2 row, as FA-JOINT; its masks and check are reported, and it is trained only if GPU
+  time remains. Reason: the primary metric is the H-force MAE, and at half budget the final
+  objective and H-force MAE rank the masks in opposite orders (ρ = −0.63), so a J that tracks the
+  objective would select against H. Decided before any Full-LoRA response was computed.
+- **Why not LOO-Knapsack.** Summing ΔH_g cannot see that several groups do the same job: training
+  the Full LoRA spreads that job's credit over them, and the knapsack may take several of them.
+  Avoiding duplicates is what matters at a tight budget. The joint fit can see it: once one group
+  is in, a second with a parallel response adds almost nothing to J. LOO-Knapsack is the fallback.
+- **Why not conditional probing.** Its probes cost about as much as short real training (A3 shows
+  that short training does not rank the masks), on less data, with the same probe signal that
+  failed.
+- **Full LoRA.** Retrained under the thirty-group protocol: `src.train --groups all`, seed 41,
+  27,000 updates (suite `full_lora_30g_s41`). The existing Full LoRA was trained with another code
+  base, and its weights exist only as a release asset. The responses use its `final_adapters.pt`,
+  because `best_adapters.pt` is chosen on checkpoint_val.
+- **Check, before any final run.** Compute the Spearman of J(S), from the Full-LoRA responses on
+  the H-force rows, against the final checkpoint_val H-force MAE of the nine half-budget masks.
+  - ρ ≥ 0.5: train FA-JOINT-Full-H at 10% and at 25%.
+  - Otherwise: do not train it, report the check, and fall back to LOO-Knapsack.
+  - Every cell (Full-LoRA responses or the original probes, by H or all rows, against H or the
+    objective) is reported.
+- **What had been seen when the check rule was written.** The check code had been run on the
+  original probes only, to confirm that it reproduces the final report: −0.15 against the
+  objective, and a top-direction share of 0.881 on selector_dev. Those cells are: probes/all −0.23
+  (H) and −0.15 (objective); probes/H 0.08 (H) and 0.28 (objective). No Full-LoRA response had
+  been computed.
+- **Success.** The body's levels apply to FA-JOINT-Full-H in place of SH.
+- **Compute.** Report FA-JOINT-Full's selection cost with everything counted (Full LoRA ≈ 1.85
+  GPU-h plus responses ≈ 0.5 GPU-h), and separately what this project added. One Full LoRA serves
+  both budgets.
+- **Diagnostics.** Report:
+  - `additivity.json`: the distance between the sum of the 30 responses and the Full LoRA's own
+    response, which measures the linearity Eq. 5 assumes;
+  - the responses' top-direction share, to compare with the probes' 0.881;
+  - the bound hits of a*.
+
+**Limitations added by A3 and A4.**
+- **The check is weak.** It compares against single-seed final runs at half budget, and the gate
+  found seed noise comparable to the differences between masks.
+- **Rescaling is approximate.** Eq. 5 approximates "group g trained alone" by rescaling g's share
+  of a jointly trained Full LoRA (a ≤ 10). The approximation fails if training g alone would learn
+  something g never learned inside the Full LoRA.

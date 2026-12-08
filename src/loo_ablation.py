@@ -1,4 +1,4 @@
-"""Full-LoRA leave-one-out (LOO) ablation + knapsack: the tight-budget secondary method.
+"""Full-LoRA leave-one-out (LOO) ablation + knapsack: the tight-budget fallback (prereg addendum A4).
 
 Predeclared in docs/PREREG_TIGHT_BUDGET.md; how to run it is in docs/TIGHT_BUDGET.md.
 
