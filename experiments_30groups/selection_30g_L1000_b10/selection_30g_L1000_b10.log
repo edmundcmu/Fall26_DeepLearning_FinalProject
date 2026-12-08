@@ -1,0 +1,202 @@
+maximal-set enumeration: 400 / 7,237 (6%), 0.0 min
+maximal-set enumeration: 820 / 7,237 (11%), 0.0 min
+maximal-set enumeration: 1,110 / 7,237 (15%), 0.0 min
+maximal-set enumeration: 1,542 / 7,237 (21%), 0.0 min
+maximal-set enumeration: 1,992 / 7,237 (28%), 0.0 min
+maximal-set enumeration: 2,202 / 7,237 (30%), 0.0 min
+maximal-set enumeration: 2,612 / 7,237 (36%), 0.0 min
+maximal-set enumeration: 2,902 / 7,237 (40%), 0.0 min
+maximal-set enumeration: 3,262 / 7,237 (45%), 0.0 min
+maximal-set enumeration: 3,682 / 7,237 (51%), 0.0 min
+maximal-set enumeration: 3,982 / 7,237 (55%), 0.0 min
+maximal-set enumeration: 4,372 / 7,237 (60%), 0.0 min
+maximal-set enumeration: 4,852 / 7,237 (67%), 0.0 min
+maximal-set enumeration: 5,107 / 7,237 (71%), 0.0 min
+maximal-set enumeration: 5,472 / 7,237 (76%), 0.0 min
+maximal-set enumeration: 5,812 / 7,237 (80%), 0.0 min
+maximal-set enumeration: 6,157 / 7,237 (85%), 0.0 min
+maximal-set enumeration: 6,517 / 7,237 (90%), 0.0 min
+maximal-set enumeration: 6,877 / 7,237 (95%), 0.0 min
+maximal-set enumeration: 7,237 / 7,237 (100%), 0.0 min
+{
+  "FA-JOINT": {
+    "groups": [
+      "R9",
+      "A6",
+      "A7",
+      "A8",
+      "A9"
+    ],
+    "params": 33536,
+    "J_selector_dev": 0.3953283342519821,
+    "rank_maximal": 7,
+    "bound_hits": {
+      "at_0": 2,
+      "at_upper": 0,
+      "upper": 10.0,
+      "n": 5,
+      "max_a": 1.0712165162190623
+    }
+  },
+  "FA-JOINT-prune": {
+    "groups": [
+      "R0",
+      "R9",
+      "A6",
+      "A9"
+    ],
+    "params": 28672,
+    "J_selector_dev": 0.39156432726458057,
+    "rank_maximal": 6,
+    "bound_hits": {
+      "at_0": 0,
+      "at_upper": 0,
+      "upper": 10.0,
+      "n": 4,
+      "max_a": 1.182072023116588
+    }
+  },
+  "FA-Independent": {
+    "groups": [
+      "R5",
+      "R7",
+      "R8",
+      "R9"
+    ],
+    "params": 31744,
+    "J_selector_dev": 0.4355952613975596,
+    "rank_maximal": 488,
+    "bound_hits": {
+      "at_0": 1,
+      "at_upper": 0,
+      "upper": 10.0,
+      "n": 4,
+      "max_a": 0.5513597285824376
+    }
+  },
+  "Force-Gradient": {
+    "groups": [
+      "R2",
+      "R6",
+      "R8",
+      "R9"
+    ],
+    "params": 31744,
+    "J_selector_dev": 0.4343695546732705,
+    "rank_maximal": 305,
+    "bound_hits": {
+      "at_0": 2,
+      "at_upper": 0,
+      "upper": 10.0,
+      "n": 4,
+      "max_a": 0.9510721948431516
+    }
+  },
+  "Random_01": {
+    "groups": [
+      "R0",
+      "R2",
+      "R7",
+      "R9"
+    ],
+    "params": 31744,
+    "J_selector_dev": 0.43202349353430647,
+    "rank_maximal": 267,
+    "bound_hits": {
+      "at_0": 1,
+      "at_upper": 0,
+      "upper": 10.0,
+      "n": 4,
+      "max_a": 0.6296414264134751
+    }
+  },
+  "Random_02": {
+    "groups": [
+      "R4",
+      "A1",
+      "A5",
+      "A8",
+      "A9"
+    ],
+    "params": 33536,
+    "J_selector_dev": 0.5703049393937876,
+    "rank_maximal": 4833,
+    "bound_hits": {
+      "at_0": 2,
+      "at_upper": 0,
+      "upper": 10.0,
+      "n": 5,
+      "max_a": 1.1298386280074109
+    }
+  },
+  "Random_03": {
+    "groups": [
+      "R1",
+      "R6",
+      "R8",
+      "A7"
+    ],
+    "params": 30208,
+    "J_selector_dev": 0.44107439580918223,
+    "rank_maximal": 762,
+    "bound_hits": {
+      "at_0": 3,
+      "at_upper": 0,
+      "upper": 10.0,
+      "n": 4,
+      "max_a": 1.051419108915835
+    }
+  },
+  "RandomFill_01": {
+    "groups": [
+      "R1",
+      "R4",
+      "R5",
+      "A8"
+    ],
+    "params": 30208,
+    "J_selector_dev": 0.4931453928153651,
+    "rank_maximal": 3463,
+    "bound_hits": {
+      "at_0": 1,
+      "at_upper": 0,
+      "upper": 10.0,
+      "n": 4,
+      "max_a": 0.8309793489440476
+    }
+  },
+  "RandomFill_02": {
+    "groups": [
+      "R1",
+      "S2",
+      "A4"
+    ],
+    "params": 34304,
+    "J_selector_dev": 0.4416476628996175,
+    "rank_maximal": 1203,
+    "bound_hits": {
+      "at_0": 2,
+      "at_upper": 0,
+      "upper": 10.0,
+      "n": 3,
+      "max_a": 1.0559648782251534
+    }
+  },
+  "RandomFill_03": {
+    "groups": [
+      "S9",
+      "A4",
+      "A8"
+    ],
+    "params": 32768,
+    "J_selector_dev": 0.5143876036589147,
+    "rank_maximal": 4401,
+    "bound_hits": {
+      "at_0": 1,
+      "at_upper": 0,
+      "upper": 10.0,
+      "n": 3,
+      "max_a": 0.905191271390875
+    }
+  }
+}

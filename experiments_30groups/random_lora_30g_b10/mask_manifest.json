@@ -1,0 +1,205 @@
+{
+  "method": "maximal_uniform",
+  "mask_sampling_seed": 20261203,
+  "algorithm": "uniform over inclusion-maximal feasible masks: k = random.Random(seed).randrange(N), the type (groups per cost class) whose cumulative mask count first exceeds k, then rng.sample of that many groups from each cost class in config order; repeated until the masks are distinct (src.random_masks)",
+  "budget": 34304,
+  "group_costs": {
+    "R0": 7936,
+    "R1": 7936,
+    "R2": 7936,
+    "R3": 7936,
+    "R4": 7936,
+    "R5": 7936,
+    "R6": 7936,
+    "R7": 7936,
+    "R8": 7936,
+    "R9": 7936,
+    "S0": 19968,
+    "S1": 19968,
+    "S2": 19968,
+    "S3": 19968,
+    "S4": 19968,
+    "S5": 19968,
+    "S6": 19968,
+    "S7": 19968,
+    "S8": 19968,
+    "S9": 19968,
+    "A0": 6400,
+    "A1": 6400,
+    "A2": 6400,
+    "A3": 6400,
+    "A4": 6400,
+    "A5": 6400,
+    "A6": 6400,
+    "A7": 6400,
+    "A8": 6400,
+    "A9": 6400
+  },
+  "cost_classes": [
+    {
+      "cost": 7936,
+      "groups": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9"
+      ]
+    },
+    {
+      "cost": 19968,
+      "groups": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7",
+        "S8",
+        "S9"
+      ]
+    },
+    {
+      "cost": 6400,
+      "groups": [
+        "A0",
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "A7",
+        "A8",
+        "A9"
+      ]
+    }
+  ],
+  "population": 7237,
+  "types": [
+    {
+      "counts": [
+        0,
+        0,
+        5
+      ],
+      "params": 32000,
+      "masks": 252
+    },
+    {
+      "counts": [
+        0,
+        1,
+        2
+      ],
+      "params": 32768,
+      "masks": 450
+    },
+    {
+      "counts": [
+        1,
+        0,
+        4
+      ],
+      "params": 33536,
+      "masks": 2100
+    },
+    {
+      "counts": [
+        1,
+        1,
+        1
+      ],
+      "params": 34304,
+      "masks": 1000
+    },
+    {
+      "counts": [
+        2,
+        0,
+        2
+      ],
+      "params": 28672,
+      "masks": 2025
+    },
+    {
+      "counts": [
+        3,
+        0,
+        1
+      ],
+      "params": 30208,
+      "masks": 1200
+    },
+    {
+      "counts": [
+        4,
+        0,
+        0
+      ],
+      "params": 31744,
+      "masks": 210
+    }
+  ],
+  "draws": 3,
+  "masks": [
+    {
+      "name": "Random_01",
+      "groups": [
+        "R0",
+        "R2",
+        "R7",
+        "R9"
+      ],
+      "trainable_parameters": 31744,
+      "counts": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Random_02",
+      "groups": [
+        "R4",
+        "A1",
+        "A5",
+        "A8",
+        "A9"
+      ],
+      "trainable_parameters": 33536,
+      "counts": [
+        1,
+        0,
+        4
+      ]
+    },
+    {
+      "name": "Random_03",
+      "groups": [
+        "R1",
+        "R6",
+        "R8",
+        "A7"
+      ],
+      "trainable_parameters": 30208,
+      "counts": [
+        3,
+        0,
+        1
+      ]
+    }
+  ],
+  "config": "configs/adapter_selection_30g_L1000_b10.yaml",
+  "config_sha256": "e8e7b0465c6d51f40bda08af6871ee55eab78bf477080c1ce7370c1d83c6b5a4",
+  "costs_file": "runs/probes_30g_L1000/manifest.json",
+  "costs_sha256": "265651f96a6bbd55b3f968a884f58e2b982a1d7d8f5985baa0c3335351c8cdc1",
+  "git_commit": "dacb2abbe866e027fd0379685a47bf3e6d2b34a1"
+}
