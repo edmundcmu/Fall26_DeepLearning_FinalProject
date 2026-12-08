@@ -18,7 +18,10 @@ The mask is trained from scratch like every other mask (seed 41, 27,000 updates)
 
     python -m src.loo_ablation ablate --checkpoint <uma-m-1p1.pt> \\
         --config configs/adapter_selection_30g_L1000.yaml \\
-        --adapters <Full LoRA best_adapters.pt> --out runs/loo_full_lora
+        --adapters <Full LoRA final_adapters.pt> --out runs/loo_full_lora
+
+The adapters must be the Full LoRA's final_adapters.pt (check_final_adapters): best_adapters.pt is
+chosen on checkpoint_val, which a selection must not see.
     python -m src.loo_ablation select --loo runs/loo_full_lora/loo.json \\
         --config configs/adapter_selection_30g_L1000_b10.yaml --costs runs/probes_30g_L1000/manifest.json \\
         --out experiments_30groups/loo_b10
@@ -34,6 +37,21 @@ METHOD = "LOO-Knapsack"
 
 def _sha(path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def check_final_adapters(path, cfg: dict) -> dict:
+    """The metadata of path if it is a run's final_adapters.pt: written after the last update
+    (step = final_training.max_updates) and not chosen on checkpoint_val (no val_loss, which
+    src.train writes only into best_adapters.pt). Selection must not see checkpoint_val."""
+    import torch
+
+    meta = torch.load(path, map_location="cpu", weights_only=True).get("metadata", {})
+    if "val_loss" in meta:
+        raise ValueError(f"{path} was chosen on checkpoint_val (best_adapters.pt); use final_adapters.pt")
+    last = int(cfg["final_training"]["max_updates"])
+    if meta.get("step") != last:
+        raise ValueError(f"{path}: written at step {meta.get('step')}, not after the last update {last}")
+    return meta
 
 
 def load_full_lora(model, path) -> dict:
@@ -96,6 +114,7 @@ def ablate(args) -> None:
     if args.dataset == "test":
         raise ValueError("the test set is sealed")
     cfg = yaml.safe_load(args.config.read_text())
+    check_final_adapters(args.adapters, cfg)
     seed_everything(41)  # TF32 off, deterministic cuDNN, as src.evaluate
     device = args.device or str(select_device())
     if file_sha256(args.checkpoint) != cfg["model"]["checkpoint_sha256"]:

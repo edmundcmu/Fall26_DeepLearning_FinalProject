@@ -111,7 +111,7 @@ We also report the relative improvement over the Random mean and the rank among 
 
 Each entry: timestamp (EST), what changed, why, and what had been seen.
 
-**A1. 2026-12-07, about 23:20. RS-58 is not run.** While the gate ran 2 jobs on one GPU, each
+**A1. 2026-12-07, before 23:32. RS-58 is not run.** While the gate ran 2 jobs on one GPU, each
 1,125-update stage took 451 s of training against 277 s alone (6,658 s per 27,000 updates in the
 half-budget FA-JOINT run): 2 × 277 / 451 ≈ 1.23× throughput, below the 1.4× the body requires for
 RS-58. Seen: only these timings and the reproducibility check below (FA-JOINT's checkpoint_val
@@ -137,7 +137,7 @@ if the outcome is UNDECIDED. At half budget the short-run H-force ranking ran op
 ranking, and seed noise was as large as the differences between masks, so SH's eliminations would
 have no basis. Its GPU time goes to FA-JOINT-Full (A4). The result itself is reported.
 
-**A4. 2026-12-08, about 00:00. The primary new method is FA-JOINT-Full-H** (`src/fa_joint_full.py`).
+**A4. 2026-12-07, about 23:45. The primary new method is FA-JOINT-Full-H** (`src/fa_joint_full.py`).
 - **Definition.** FA-JOINT's selection rule, unchanged: the Eq. 5 joint fit (ridge 10⁻³ relative,
   0 ≤ a ≤ 10), J on selector_dev, greedy fill, ties. Only the responses change: q_g = f(θ + Δ_g) −
   f(θ), where Δ_g is group g's adapters in a trained Full LoRA and every other group is off. No
@@ -185,3 +185,49 @@ have no basis. Its GPU time goes to FA-JOINT-Full (A4). The result itself is rep
 - **Rescaling is approximate.** Eq. 5 approximates "group g trained alone" by rescaling g's share
   of a jointly trained Full LoRA (a ≤ 10). The approximation fails if training g alone would learn
   something g never learned inside the Full LoRA.
+
+**A5. 2026-12-08, 01:25. The check is not a gate; random control, core arm and diagnostics added.**
+Written while the Full LoRA was still training, before any Full-LoRA response was computed.
+`scripts/run_fa_joint_full.sh` runs everything below on the GPU host.
+- **The check (A4) is reported, not a gate.** FA-JOINT-Full-H is trained at 10% and 25% whatever
+  its outcome. Reason: nine single-seed points cannot decide it. With no real link, ρ ≥ 0.5 still
+  happens with P ≈ 0.09, and A3 found seed noise as large as the differences between masks. The
+  tight-budget finals test the method directly. LOO-Knapsack is not run; its GPU time goes to the
+  random control.
+- **Random control: N = 6 per budget.** RandomFill_01–03 (the body's tier 3: random_order_fill,
+  seed 20261203, committed in `32dc7c2`) are trained at both budgets on the AWS GPU, after
+  FA-JOINT-Full-H. Benny trains Tier 1 only (FA-JOINT, Force-Gradient, Random_01–03). The success
+  levels of the body apply with every Random and RandomFill run that finishes by 2026-12-08 23:59
+  EST. Level 2 (below every one, at both budgets) then has chance (1/7)² ≈ 0.02 if the method is
+  no better than random, instead of 1/16. This treats Random and RandomFill masks as one pool of
+  random maximal masks; they come from two samplers, so the figure is approximate. The comparison
+  with Random_01–03 alone (the body's definition) is also reported.
+- **Core-only arm** (`FA-JOINT-Full-H-core`). Fill groups are the selected groups with a* = 0.
+  Greedy takes them only because they still fit, and the tie-break picks the cheapest first
+  (A groups), then the earliest. If FA-JOINT-Full-H has any fill group, its core groups (a* > 0)
+  are also trained alone. This arm is not inclusion-maximal, which deviates from the body. It is a
+  diagnostic (does the fill help or hurt?), not a selection method, and is not judged for success.
+- **FA-JOINT-Full** (every Eq. 2 row) is trained last, only if its mask differs from every earlier
+  one. On the original probes it equals FA-JOINT's mask, which Benny trains.
+- **AWS order, per budget, both budgets at once on the one GPU:** FA-JOINT-Full-H, RandomFill_01,
+  _02, _03, the core arm, FA-JOINT-Full. A mask identical to an earlier line or to a Tier-1 mask is
+  not trained again; it takes that run's result. The primary is always trained.
+  `python -m src.fa_joint_full plan` writes this list; the order is fixed now.
+- **Diagnostics added** (all reported; none changes a mask or a run):
+  - **Cancellation index**: ‖Σ_g D q_g‖² / Σ_g ‖D q_g‖² over all 30 groups and over each selected
+    set, on the fit set and on selector_dev. It is 1 if the responses are orthogonal on average,
+    below 1 if co-adapted groups cancel, and up to K if they are parallel.
+  - **Core and fill groups** of every variant.
+  - **Exhaustive check of greedy**: J of every inclusion-maximal mask (7,237 at 10%, 3,373,725 at
+    25%), on H and on all rows. Report the best mask and the rank of every selected and trained
+    mask. The best mask is not trained.
+  - **Post-hoc J vs final H**: at each budget, the Spearman of J (Full-LoRA responses, H rows) against
+    the final checkpoint_val H-force MAE, over every mask that finishes there. Report it with and
+    without the FA-JOINT-Full masks, which J itself chose. `select` writes these J values in
+    `summary.json` (`J_by_mask`) before any final run starts.
+- **What had been seen.**
+  - The Full LoRA's suite status only; no Full-LoRA response had been computed.
+  - The new code was tested on the original probes relabelled as responses. On them, H rows select
+    R0 R9 A4 A7 at 10% (core R0 R9) and ten groups at 25% (core again R0 R9). Every Eq. 2 row gives
+    FA-JOINT's committed masks, and greedy ranks first among all maximal masks on H rows.
+  - These are probe results, not Full-LoRA results.

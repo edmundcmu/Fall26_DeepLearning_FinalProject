@@ -3,7 +3,7 @@
 Branch `edmund/tight-budget-sh`. The decisions are fixed in advance in
 [PREREG_TIGHT_BUDGET.md](PREREG_TIGHT_BUDGET.md). This file explains what runs and how to run it.
 
-## Current plan (2026-12-08): FA-JOINT-Full-H is the primary new method
+## Current plan (2026-12-07): FA-JOINT-Full-H is the primary new method
 
 The gate failed: at half budget, short-run H-force rankings ran opposite to the final ones
 (ρ = −0.67 at 1,125 updates and −0.72 at 2,250). So SH is not run (prereg addenda A2–A3). The
@@ -12,39 +12,41 @@ applied to each group's response inside a trained Full LoRA instead of to the 50
 and fitted and scored on the H-force rows. The sections after this one describe the original SH
 plan and are kept for the record.
 
-The steps on the GPU host, from the deployed commit (`<release>` below):
+After A4, addendum A5 fixed the rest before any Full-LoRA response existed:
+- The nine-mask check is reported, not a gate: FA-JOINT-Full-H is trained at both budgets either way.
+- RandomFill_01–03 are trained on AWS at both budgets (6 random masks per budget with Benny's
+  Random_01–03). Benny trains Tier 1 only.
+- If the primary has fill groups (a* = 0), its core groups alone are also trained (diagnostic arm).
+- Diagnostics: cancellation index, core/fill, the exhaustive rank of every mask among the
+  inclusion-maximal masks, and J of every trained mask for a post-hoc J vs final H-force check.
+
+On the GPU host, from a worktree of the deployed commit, one command does everything. It waits for
+the Full LoRA, then runs the steps below; rerunning it resumes, and a lock refuses a second copy.
 
 ```bash
-cd ~/uma-releases/<release> && source ~/miniconda3/etc/profile.d/conda.sh && conda activate uma
-export PYTHONPATH=$PWD CKPT=/home/ubuntu/uma_cuh_baseline/checkpoints/checkpoints/uma-m-1p1.pt
-R=~/uma-data/runs
-
-# 1. Full LoRA under the thirty-group protocol (~1.9 GPU-h). Start it ONCE: run_suite has no lock.
-echo "Full-LoRA --groups all" > $R/full_lora_30g.txt
-nohup bash scripts/run_suite.sh $R/full_lora_30g_s41 $R/full_lora_30g.txt > /dev/null 2>&1 &
-
-# 2. Every group's response inside it (~30 min; a rerun skips finished groups)
-nohup python -m src.fa_joint_full responses --checkpoint $CKPT \
-    --adapters $R/full_lora_30g_s41/Full-LoRA/final_adapters.pt --out $R/fa_joint_full_responses \
-    > $R/fa_joint_full_responses.log 2>&1 &
-
-# 3. The predeclared check (CPU, seconds); --probes adds the original FA-JOINT cells
-python -m src.fa_joint_full check --responses $R/fa_joint_full_responses \
-    --probes experiments_30groups/probes_30g_L1000_s41 --out $R/fa_joint_full_responses/check.json
-
-# 4. Only if the check prints PASS: the masks (CPU, seconds), then commit them and train
-for b in b10 b25; do
-  python -m src.fa_joint_full select --responses $R/fa_joint_full_responses \
-      --config configs/adapter_selection_30g_L1000_$b.yaml --out experiments_30groups/fa_joint_full_$b
-done
+cd ~/uma-releases/<release>
+nohup bash scripts/run_fa_joint_full.sh > ~/uma-data/runs/fa_joint_full.log 2>&1 & disown
 ```
 
-Step 4 writes `FA-JOINT-Full-H.json` (primary), `FA-JOINT-Full.json` (every Eq. 2 row, as
-FA-JOINT), their `-prune` and `FA-Independent-` variants, and `summary.json`. The primary masks are
-trained with `scripts/run_suite.sh` like every other mask (seed 41, 27,000 updates, the budget's
-`SELECTION_CONFIG`). Check on the CPU first: with the original probes and every Eq. 2 row, `select`
-reproduces the committed FA-JOINT masks exactly, and `check` reproduces the final report's −0.15
-and 0.881.
+| Step | What | Where (`R=~/uma-data/runs`) | Time |
+|---|---|---|---|
+| 1 | wait for `$R/full_lora_30g_s41/status.txt` = SUITE_COMPLETE | | until ~01:45 EST |
+| 2 | `responses`: each group alone inside the Full LoRA | `$R/fa_joint_full_responses` | ~30 min GPU |
+| 3 | `check` on the nine half-budget masks (reported only) | `.../check.json` | seconds |
+| 4 | `select` + `plan` at 10% and 25% | `$R/fa_joint_full_{b10,b25}`, `$R/final_runs_fajf_{b10,b25}.txt` | seconds |
+| 5 | two final suites at once on the one GPU | `$R/final_30g_{b10,b25}_fajf_s41` | ~3 h per run pair |
+| 6 | `enumerate` (CPU, niced) while they train | `$R/fa_joint_full_{b}/enumeration_{H,all}.json` | minutes |
+
+Each suite trains, in this order (A5): FA-JOINT-Full-H, RandomFill_01, _02, _03,
+FA-JOINT-Full-H-core (if any fill), FA-JOINT-Full (if it differs from FA-JOINT). Expected, if
+nothing fails: primary ~05:15 EST, RandomFill ~08:15 / 11:15 / 14:15, core ~17:15, all rows ~20:15.
+
+`select` writes `FA-JOINT-Full-H.json` (primary), `FA-JOINT-Full.json` (every Eq. 2 row, as
+FA-JOINT), their `-prune` and `FA-Independent-` variants, `FA-JOINT-Full-H-core.json` if the primary
+has fill groups, and `summary.json`. `tests/test_fa_joint_full.py` checks two things on the original
+probes. First, the same selection code with every Eq. 2 row reproduces the committed FA-JOINT masks
+at 10% and 25%. Second, the check code reproduces the final report's −0.15 and 0.881. The tests
+also run select, plan and enumerate end to end on those probes, relabelled as responses.
 
 ## In one paragraph
 
@@ -174,7 +176,7 @@ runs file; the candidates are listed in its header.
 
 ```bash
 python -m src.loo_ablation ablate --checkpoint $CKPT --config configs/adapter_selection_30g_L1000.yaml \
-    --adapters <Full LoRA best_adapters.pt> --out runs/loo_full_lora
+    --adapters <Full LoRA final_adapters.pt> --out runs/loo_full_lora
 python -m src.loo_ablation select --loo runs/loo_full_lora/loo.json \
     --config configs/adapter_selection_30g_L1000_b10.yaml --costs runs/probes_30g_L1000/manifest.json \
     --out experiments_30groups/loo_b10          # and b25
