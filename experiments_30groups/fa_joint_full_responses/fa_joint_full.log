@@ -1,0 +1,94 @@
+2026-12-08 06:44:05 UTC waiting for /home/ubuntu/uma-data/runs/full_lora_30g_s41: RUNNING=Full-LoRA
+2026-12-08 06:49:05 UTC waiting for /home/ubuntu/uma-data/runs/full_lora_30g_s41: RUNNING=Full-LoRA
+2026-12-08 06:54:05 UTC waiting for /home/ubuntu/uma-data/runs/full_lora_30g_s41: RUNNING=Full-LoRA
+2026-12-08 06:59:05 UTC responses
+WARNING:root:If 'dataset_list' is provided in the config, the code assumes that each dataset maps to itself. Please use 'dataset_mapping' as 'dataset_list' is deprecated and will be removed in the future.
+U0 and Full LoRA ready
+R0: 44 s
+R1: 44 s
+R2: 44 s
+R3: 44 s
+R4: 44 s
+R5: 44 s
+R6: 44 s
+R7: 44 s
+R8: 44 s
+R9: 44 s
+S0: 44 s
+S1: 44 s
+S2: 44 s
+S3: 44 s
+S4: 44 s
+S5: 44 s
+S6: 44 s
+S7: 44 s
+S8: 45 s
+S9: 45 s
+A0: 45 s
+A1: 44 s
+A2: 44 s
+A3: 45 s
+A4: 44 s
+A5: 44 s
+A6: 44 s
+A7: 44 s
+A8: 44 s
+A9: 44 s
+{
+  "probe_pool": {
+    "H": 0.0629553487056702,
+    "all": 0.30835350718357196
+  },
+  "selector_dev": {
+    "H": 0.030124889475303885,
+    "all": 0.24578682089047338
+  }
+}
+2026-12-08 07:23:08 UTC check
+cell              rho vs H  rho vs obj  top dir (dev)
+full_lora/H          0.333      -0.450          0.728
+full_lora/all        0.083      -0.367          0.443
+probes/H             0.083       0.283          0.749
+probes/all          -0.233      -0.150          0.881
+{
+  "spearman": 0.33333333333333337,
+  "outcome": "FAIL",
+  "gate": false,
+  "action": "none: FA-JOINT-Full-H is trained at 10% and 25% either way (A5)"
+}
+2026-12-08 07:23:11 UTC select b10
+FA-JOINT-Full-H            R2 R4 R9 A1                               30,208 / 34,304
+FA-JOINT-Full-H-prune      R2 R4 R9 A1                               30,208 / 34,304
+FA-Independent-Full-H      R1 R3 R9 A0                               30,208 / 34,304
+FA-JOINT-Full              R2 R3 R7 A7                               30,208 / 34,304
+FA-JOINT-Full-prune        R2 R3 R7 A7                               30,208 / 34,304
+FA-Independent-Full        R1 R5 R7 R8                               31,744 / 34,304
+# AWS finals at the 10% budget (34,304): prereg addendum A5, in priority order.
+# Written by python -m src.fa_joint_full plan from /home/ubuntu/uma-data/runs/fa_joint_full_b10.
+# SELECTION_CONFIG=configs/adapter_selection_30g_L1000_b10.yaml. Tier 1 (FA-JOINT, Force-Gradient, Random_01, Random_02, Random_03) runs on Benny's machine.
+FA-JOINT-Full-H       --mask /home/ubuntu/uma-data/runs/fa_joint_full_b10/FA-JOINT-Full-H.json
+RandomFill_01         --mask experiments_30groups/random_lora_30g_fill_b10/RandomFill_01.json
+RandomFill_02         --mask experiments_30groups/random_lora_30g_fill_b10/RandomFill_02.json
+RandomFill_03         --mask experiments_30groups/random_lora_30g_fill_b10/RandomFill_03.json
+# FA-JOINT-Full-H-core: none (FA-JOINT-Full-H has no groups with a* = 0, or none with a* > 0)
+FA-JOINT-Full         --mask /home/ubuntu/uma-data/runs/fa_joint_full_b10/FA-JOINT-Full.json
+2026-12-08 07:23:15 UTC select b25
+FA-JOINT-Full-H            R2 R4 R6 R8 R9 S0 A0 A1 A4 A6             85,248 / 85,760
+FA-JOINT-Full-H-prune      R2 R4 R6 R8 R9 S0 A0 A1 A4 A6             85,248 / 85,760
+FA-Independent-Full-H      R0 R1 R2 R3 R8 R9 A0 A1 A5 A6 A7          79,616 / 85,760
+FA-JOINT-Full              R2 R3 R4 R7 S2 S6 A3 A7                   84,480 / 85,760
+FA-JOINT-Full-prune        R2 R3 R4 R7 S2 S6 A3 A7                   84,480 / 85,760
+FA-Independent-Full        R1 R2 R3 R5 R6 R7 R8 R9 S6                83,456 / 85,760
+# AWS finals at the 25% budget (85,760): prereg addendum A5, in priority order.
+# Written by python -m src.fa_joint_full plan from /home/ubuntu/uma-data/runs/fa_joint_full_b25.
+# SELECTION_CONFIG=configs/adapter_selection_30g_L1000_b25.yaml. Tier 1 (FA-JOINT, Force-Gradient, Random_01, Random_02, Random_03) runs on Benny's machine.
+FA-JOINT-Full-H       --mask /home/ubuntu/uma-data/runs/fa_joint_full_b25/FA-JOINT-Full-H.json
+RandomFill_01         --mask experiments_30groups/random_lora_30g_fill_b25/RandomFill_01.json
+RandomFill_02         --mask experiments_30groups/random_lora_30g_fill_b25/RandomFill_02.json
+RandomFill_03         --mask experiments_30groups/random_lora_30g_fill_b25/RandomFill_03.json
+# FA-JOINT-Full-H-core: none (FA-JOINT-Full-H has no groups with a* = 0, or none with a* > 0)
+FA-JOINT-Full         --mask /home/ubuntu/uma-data/runs/fa_joint_full_b25/FA-JOINT-Full.json
+2026-12-08 07:23:18 UTC final suite b10 -> /home/ubuntu/uma-data/runs/final_30g_b10_fajf_s41
+2026-12-08 07:23:18 UTC final suite b25 -> /home/ubuntu/uma-data/runs/final_30g_b25_fajf_s41
+2026-12-08 21:11:20 UTC b10: SUITE_COMPLETE
+2026-12-08 21:11:20 UTC b25: SUITE_COMPLETE

@@ -1,0 +1,54 @@
+{
+  "groups": [
+    "R1",
+    "S2",
+    "S4",
+    "S6",
+    "A4",
+    "A6"
+  ],
+  "seed": 41,
+  "mask": {
+    "file": "experiments_30groups/random_lora_30g_fill_b25/RandomFill_02.json",
+    "sha256": "916ac0e4dab6f117f15fcc77422a11fac80fae91f8b8afa304437ed8c51dfef6",
+    "kind": "selection_result",
+    "method": "RandomFill_02",
+    "params": 80640
+  },
+  "inputs_sha256": {
+    "checkpoint": "c30034edbf2e127f703f814cacb632661767da99b3e71c5b2ee5290510a52d68",
+    "config": "2b13bc0a613e1da9d7f46a5c0be3516e6ea85e6c7f7283ab04922f60027452f3",
+    "calibration": "908cea92780c4a947d5cd774c8155940c78a54b2a0612f337ef997346f93737b",
+    "selector_split": "3b09a5151071606b9ac178c6e8a80c2f0467368ce79b339a7246fc76465f57b6",
+    "prepared_manifest": "972eb548eda583406bf3de72db827e63ddec0a3704e402c1da0b2078d9a3767b",
+    "trainer": "001ab19c08afea54661c8282992290c5cde647d15f7ad7f3b33e0a8979ac9386"
+  },
+  "trainable_params": 80640,
+  "train_frames": 2250,
+  "checkpoint_val_frames": 466,
+  "final_training": {
+    "max_updates": 27000,
+    "repeat_seeds": [
+      41
+    ],
+    "checkpoint_every": 1125,
+    "optimizer": "AdamW",
+    "lr": 0.0001,
+    "weight_decay": 0.001,
+    "lr_schedule": "constant",
+    "grad_clip": null,
+    "batch_size": 1,
+    "precision": "float32"
+  },
+  "state_every": 50,
+  "test_used": false,
+  "invocations": [
+    {
+      "max_updates": 27000,
+      "git_commit": "24b48bd4301dd9662add3817b580c24cffce9640",
+      "device": "cuda",
+      "cuda_device": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "resume": false
+    }
+  ]
+}

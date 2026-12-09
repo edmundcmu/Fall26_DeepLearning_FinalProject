@@ -1,0 +1,8 @@
+{
+  "best_step": 27000,
+  "best_val_loss": 0.03381862894438431,
+  "best_adapters": "/home/ubuntu/uma-data/runs/final_30g_b25_fajf_s41/RandomFill_02/best_adapters.pt",
+  "trainable_params": 80640,
+  "wall_seconds_this_invocation": 9788.606974714006,
+  "peak_gpu_bytes": 14050793472
+}

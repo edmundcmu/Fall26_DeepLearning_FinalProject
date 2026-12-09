@@ -1,0 +1,8 @@
+{
+  "best_step": 24750,
+  "best_val_loss": 0.02374035357907606,
+  "best_adapters": "/home/ubuntu/uma-data/runs/full_lora_30g_s41/Full-LoRA/best_adapters.pt",
+  "trainable_params": 343040,
+  "wall_seconds_this_invocation": 7536.679259173998,
+  "peak_gpu_bytes": 16359235072
+}

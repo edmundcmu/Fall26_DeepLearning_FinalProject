@@ -1,0 +1,17 @@
+{
+  "full_lora_adapters": "/home/ubuntu/uma-data/runs/full_lora_30g_s41/Full-LoRA/final_adapters.pt",
+  "adapter_metadata": {
+    "step": 27000,
+    "seed": 41
+  },
+  "relative_distance_sum_vs_full": {
+    "probe_pool": {
+      "H": 0.0629553487056702,
+      "all": 0.30835350718357196
+    },
+    "selector_dev": {
+      "H": 0.030124889475303885,
+      "all": 0.24578682089047338
+    }
+  }
+}

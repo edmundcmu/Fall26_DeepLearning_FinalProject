@@ -1,0 +1,32 @@
+H: 3,373,725 maximal masks; best R1 R4 R5 R6 R7 S8 A2 A3 A4 A6 (J 0.00462162, 1 tied)
+  FA-JOINT-Full-H          rank     1,722  better 0.0005
+  FA-JOINT-Full-H-prune    rank     1,722  better 0.0005
+  FA-Independent-Full-H    rank 2,236,297  better 0.6629
+  FA-JOINT-Full            rank 1,765,715  better 0.5234
+  FA-JOINT-Full-prune      rank 1,765,715  better 0.5234
+  FA-Independent-Full      rank 1,948,081  better 0.5774
+  FA-JOINT                 rank 2,933,912  better 0.8696
+  Force-Gradient           rank   137,440  better 0.0407
+  FA-Independent           rank   351,236  better 0.1041
+  Random_01                rank 2,424,769  better 0.7187
+  Random_02                rank 1,940,331  better 0.5751
+  Random_03                rank 2,101,182  better 0.6228
+  RandomFill_01            rank   366,695  better 0.1087
+  RandomFill_02            rank 2,939,279  better 0.8712
+  RandomFill_03            rank 2,083,683  better 0.6176
+all: 3,373,725 maximal masks; best R4 R5 R7 S3 S6 A3 A7 A8 (J 0.0325963, 1 tied)
+  FA-JOINT-Full-H          rank 2,813,607  better 0.8340
+  FA-JOINT-Full-H-prune    rank 2,813,607  better 0.8340
+  FA-Independent-Full-H    rank 2,923,981  better 0.8667
+  FA-JOINT-Full            rank     2,728  better 0.0008
+  FA-JOINT-Full-prune      rank     2,728  better 0.0008
+  FA-Independent-Full      rank   422,801  better 0.1253
+  FA-JOINT                 rank 3,094,728  better 0.9173
+  Force-Gradient           rank 1,804,610  better 0.5349
+  FA-Independent           rank 1,822,334  better 0.5402
+  Random_01                rank 2,447,534  better 0.7255
+  Random_02                rank   609,447  better 0.1806
+  Random_03                rank   685,120  better 0.2031
+  RandomFill_01            rank   882,952  better 0.2617
+  RandomFill_02            rank   334,277  better 0.0991
+  RandomFill_03            rank 2,969,558  better 0.8802
