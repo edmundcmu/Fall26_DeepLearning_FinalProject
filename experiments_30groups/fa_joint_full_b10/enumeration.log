@@ -1,0 +1,32 @@
+H: 7,237 maximal masks; best R3 R5 R7 A7 (J 0.00963914, 1 tied)
+  FA-JOINT-Full-H          rank         4  better 0.0004
+  FA-JOINT-Full-H-prune    rank         4  better 0.0004
+  FA-Independent-Full-H    rank     1,444  better 0.1994
+  FA-JOINT-Full            rank       348  better 0.0479
+  FA-JOINT-Full-prune      rank       348  better 0.0479
+  FA-Independent-Full      rank       168  better 0.0231
+  FA-JOINT                 rank     3,205  better 0.4427
+  Force-Gradient           rank       951  better 0.1313
+  FA-Independent           rank     1,466  better 0.2024
+  Random_01                rank     1,481  better 0.2045
+  Random_02                rank     4,180  better 0.5774
+  Random_03                rank     5,445  better 0.7522
+  RandomFill_01            rank       901  better 0.1244
+  RandomFill_02            rank     6,133  better 0.8473
+  RandomFill_03            rank     4,467  better 0.6171
+all: 7,237 maximal masks; best R7 S3 A5 (J 0.0634288, 1 tied)
+  FA-JOINT-Full-H          rank     3,324  better 0.4592
+  FA-JOINT-Full-H-prune    rank     3,324  better 0.4592
+  FA-Independent-Full-H    rank     4,018  better 0.5551
+  FA-JOINT-Full            rank        33  better 0.0044
+  FA-JOINT-Full-prune      rank        33  better 0.0044
+  FA-Independent-Full      rank     1,457  better 0.2012
+  FA-JOINT                 rank     6,540  better 0.9036
+  Force-Gradient           rank       605  better 0.0835
+  FA-Independent           rank        92  better 0.0126
+  Random_01                rank     2,636  better 0.3641
+  Random_02                rank     6,375  better 0.8808
+  Random_03                rank     2,760  better 0.3812
+  RandomFill_01            rank     1,020  better 0.1408
+  RandomFill_02            rank     2,638  better 0.3644
+  RandomFill_03            rank     2,266  better 0.3130

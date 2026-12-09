@@ -1,0 +1,105 @@
+{
+  "masks": [
+    "FA-JOINT",
+    "FA-Independent",
+    "Force-Gradient",
+    "Random_01",
+    "Random_02",
+    "Random_03",
+    "RandomFill_01",
+    "RandomFill_02",
+    "RandomFill_03"
+  ],
+  "config": "/home/ubuntu/uma-releases/24b48bd4301dd9662add3817b580c24cffce9640/configs/adapter_selection_30g_L1000.yaml",
+  "reference": "/home/ubuntu/uma-releases/24b48bd4301dd9662add3817b580c24cffce9640/experiments_30groups/half_budget_reference.json",
+  "responses_manifest_sha256": "e16a8ee8dd05f9a4ecd6d9042f061c91c6236982133a3240576229addee47282",
+  "rule": "PASS if Spearman(J on H rows from the Full-LoRA responses, final checkpoint_val H-force MAE) >= 0.5 over the nine half-budget masks. Reported only, not a gate (prereg addendum A5): nine points, P(rho >= 0.5 | no link) ~ 0.09",
+  "cells": {
+    "full_lora/H": {
+      "J": {
+        "FA-JOINT": 0.010883030590612852,
+        "FA-Independent": 0.014031880898138005,
+        "Force-Gradient": 0.009066306630773568,
+        "Random_01": 0.006537286628877981,
+        "Random_02": 0.012278876422964491,
+        "Random_03": 0.005982615699699545,
+        "RandomFill_01": 0.010737969992022534,
+        "RandomFill_02": 0.006956617801534504,
+        "RandomFill_03": 0.007854963990747865
+      },
+      "J_empty": 0.31662738222387027,
+      "spearman_vs_final_H": 0.33333333333333337,
+      "spearman_vs_final_objective": -0.45,
+      "top_direction_share": {
+        "fit": 0.38015433276278593,
+        "selector_dev": 0.7275784694219247
+      }
+    },
+    "full_lora/all": {
+      "J": {
+        "FA-JOINT": 0.06887433641564178,
+        "FA-Independent": 0.08960509111689796,
+        "Force-Gradient": 0.07571671584172213,
+        "Random_01": 0.06988615344211613,
+        "Random_02": 0.06062445239840708,
+        "Random_03": 0.05175133129220122,
+        "RandomFill_01": 0.065998974862571,
+        "RandomFill_02": 0.05281280773568309,
+        "RandomFill_03": 0.057684153117699255
+      },
+      "J_empty": 0.9235420593966887,
+      "spearman_vs_final_H": 0.08333333333333334,
+      "spearman_vs_final_objective": -0.3666666666666667,
+      "top_direction_share": {
+        "fit": 0.37910374951952097,
+        "selector_dev": 0.44292900912552974
+      }
+    },
+    "probes/H": {
+      "J": {
+        "FA-JOINT": 0.1497133631293229,
+        "FA-Independent": 0.1569990911791133,
+        "Force-Gradient": 0.16916619283634365,
+        "Random_01": 0.23086029218804527,
+        "Random_02": 0.17657177477062727,
+        "Random_03": 0.17715441659753983,
+        "RandomFill_01": 0.17239198617642543,
+        "RandomFill_02": 0.15632671493053263,
+        "RandomFill_03": 0.19995957022086402
+      },
+      "J_empty": 0.3166268723812829,
+      "spearman_vs_final_H": 0.08333333333333334,
+      "spearman_vs_final_objective": 0.2833333333333333,
+      "top_direction_share": {
+        "fit": 0.6812264463139341,
+        "selector_dev": 0.7490577581670042
+      }
+    },
+    "probes/all": {
+      "J": {
+        "FA-JOINT": 0.4222303940473324,
+        "FA-Independent": 0.42351573467008286,
+        "Force-Gradient": 0.4505424580920324,
+        "Random_01": 0.4296353235405773,
+        "Random_02": 0.43592781424265586,
+        "Random_03": 0.42168345727038953,
+        "RandomFill_01": 0.4254080256384073,
+        "RandomFill_02": 0.4363233584164205,
+        "RandomFill_03": 0.43233348457901694
+      },
+      "J_empty": 0.9235415595813645,
+      "spearman_vs_final_H": -0.2333333333333333,
+      "spearman_vs_final_objective": -0.15,
+      "top_direction_share": {
+        "fit": 0.8976814358324253,
+        "selector_dev": 0.8810263321098062
+      }
+    }
+  },
+  "decision": {
+    "spearman": 0.33333333333333337,
+    "outcome": "FAIL",
+    "gate": false,
+    "action": "none: FA-JOINT-Full-H is trained at 10% and 25% either way (A5)"
+  }
+}

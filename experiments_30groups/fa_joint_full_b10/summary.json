@@ -1,0 +1,402 @@
+{
+  "budget": 34304,
+  "config": "configs/adapter_selection_30g_L1000_b10.yaml",
+  "config_sha256": "e8e7b0465c6d51f40bda08af6871ee55eab78bf477080c1ce7370c1d83c6b5a4",
+  "responses": "/home/ubuntu/uma-data/runs/fa_joint_full_responses",
+  "responses_manifest_sha256": "e16a8ee8dd05f9a4ecd6d9042f061c91c6236982133a3240576229addee47282",
+  "primary": "FA-JOINT-Full-H",
+  "variants": {
+    "FA-JOINT-Full-H": {
+      "rows": "H",
+      "groups": [
+        "R2",
+        "R4",
+        "R9",
+        "A1"
+      ],
+      "params": 30208,
+      "J_selector_dev": 0.010367456076279091,
+      "J_empty": 0.31662738222387027,
+      "coefficients": {
+        "R2": 9.655987034909295,
+        "R4": 3.142464919816237,
+        "R9": 1.9050647030059915,
+        "A1": 10.0
+      },
+      "bound_hits": {
+        "at_0": 0,
+        "at_upper": 1,
+        "upper": 10.0,
+        "n": 4,
+        "max_a": 10.0
+      },
+      "core": [
+        "R2",
+        "R4",
+        "R9",
+        "A1"
+      ],
+      "fill": [],
+      "cancellation": {
+        "fit": 0.9883753479467505,
+        "selector_dev": 1.4345182908642815
+      }
+    },
+    "FA-JOINT-Full-H-prune": {
+      "rows": "H",
+      "groups": [
+        "R2",
+        "R4",
+        "R9",
+        "A1"
+      ],
+      "params": 30208,
+      "J_selector_dev": 0.010367456076279091,
+      "J_empty": 0.31662738222387027,
+      "coefficients": {
+        "R2": 9.655987034909295,
+        "R4": 3.142464919816237,
+        "R9": 1.9050647030059915,
+        "A1": 10.0
+      },
+      "bound_hits": {
+        "at_0": 0,
+        "at_upper": 1,
+        "upper": 10.0,
+        "n": 4,
+        "max_a": 10.0
+      },
+      "core": [
+        "R2",
+        "R4",
+        "R9",
+        "A1"
+      ],
+      "fill": [],
+      "cancellation": {
+        "fit": 0.9883753479467505,
+        "selector_dev": 1.4345182908642815
+      }
+    },
+    "FA-Independent-Full-H": {
+      "rows": "H",
+      "groups": [
+        "R1",
+        "R3",
+        "R9",
+        "A0"
+      ],
+      "params": 30208,
+      "J_selector_dev": 0.03868606161051977,
+      "J_empty": 0.31662738222387027,
+      "coefficients": {
+        "R1": 0.0,
+        "R3": 10.0,
+        "R9": 1.350462986124049,
+        "A0": 4.559579444152898
+      },
+      "bound_hits": {
+        "at_0": 1,
+        "at_upper": 1,
+        "upper": 10.0,
+        "n": 4,
+        "max_a": 10.0
+      },
+      "core": [
+        "R3",
+        "R9",
+        "A0"
+      ],
+      "fill": [
+        "R1"
+      ],
+      "cancellation": {
+        "fit": 1.470701706120014,
+        "selector_dev": 1.9444001899180163
+      }
+    },
+    "FA-JOINT-Full": {
+      "rows": "all",
+      "groups": [
+        "R2",
+        "R3",
+        "R7",
+        "A7"
+      ],
+      "params": 30208,
+      "J_selector_dev": 0.09917541732159274,
+      "J_empty": 0.9235420593966887,
+      "coefficients": {
+        "R2": 10.0,
+        "R3": 10.0,
+        "R7": 3.0547509108891506,
+        "A7": 10.0
+      },
+      "bound_hits": {
+        "at_0": 0,
+        "at_upper": 3,
+        "upper": 10.0,
+        "n": 4,
+        "max_a": 10.0
+      },
+      "core": [
+        "R2",
+        "R3",
+        "R7",
+        "A7"
+      ],
+      "fill": [],
+      "cancellation": {
+        "fit": 1.6250765523066713,
+        "selector_dev": 1.7365425471084823
+      }
+    },
+    "FA-JOINT-Full-prune": {
+      "rows": "all",
+      "groups": [
+        "R2",
+        "R3",
+        "R7",
+        "A7"
+      ],
+      "params": 30208,
+      "J_selector_dev": 0.09917541732159274,
+      "J_empty": 0.9235420593966887,
+      "coefficients": {
+        "R2": 10.0,
+        "R3": 10.0,
+        "R7": 3.0547509108891506,
+        "A7": 10.0
+      },
+      "bound_hits": {
+        "at_0": 0,
+        "at_upper": 3,
+        "upper": 10.0,
+        "n": 4,
+        "max_a": 10.0
+      },
+      "core": [
+        "R2",
+        "R3",
+        "R7",
+        "A7"
+      ],
+      "fill": [],
+      "cancellation": {
+        "fit": 1.6250765523066713,
+        "selector_dev": 1.7365425471084823
+      }
+    },
+    "FA-Independent-Full": {
+      "rows": "all",
+      "groups": [
+        "R1",
+        "R5",
+        "R7",
+        "R8"
+      ],
+      "params": 31744,
+      "J_selector_dev": 0.1839804399639131,
+      "J_empty": 0.9235420593966887,
+      "coefficients": {
+        "R1": 6.291619380429493,
+        "R5": 0.3331543557579748,
+        "R7": 1.6155017573490618,
+        "R8": 10.0
+      },
+      "bound_hits": {
+        "at_0": 0,
+        "at_upper": 1,
+        "upper": 10.0,
+        "n": 4,
+        "max_a": 10.0
+      },
+      "core": [
+        "R1",
+        "R5",
+        "R7",
+        "R8"
+      ],
+      "fill": [],
+      "cancellation": {
+        "fit": 2.6458788738282664,
+        "selector_dev": 2.7402939201618626
+      }
+    }
+  },
+  "top_direction_share": {
+    "H": {
+      "fit": 0.38015433276278593,
+      "selector_dev": 0.7275784694219247
+    },
+    "all": {
+      "fit": 0.37910374951952097,
+      "selector_dev": 0.44292900912552974
+    }
+  },
+  "cancellation_all_groups": {
+    "H": {
+      "fit": 5.4337485958235945,
+      "selector_dev": 10.459573080914739
+    },
+    "all": {
+      "fit": 7.571072151652576,
+      "selector_dev": 8.367415135310393
+    }
+  },
+  "J_by_mask": {
+    "note": "J(S) of every mask selected or trained at this budget, from these responses, written before any final run: the predictor of the post-hoc check (A5), Spearman of J against the final checkpoint_val H-force MAE over the masks that finish",
+    "masks": {
+      "FA-JOINT-Full-H": {
+        "groups": [
+          "R2",
+          "R4",
+          "R9",
+          "A1"
+        ],
+        "H": 0.010367456076279091,
+        "all": 0.2886516048315567
+      },
+      "FA-JOINT-Full-H-prune": {
+        "groups": [
+          "R2",
+          "R4",
+          "R9",
+          "A1"
+        ],
+        "H": 0.010367456076279091,
+        "all": 0.2886516048315567
+      },
+      "FA-Independent-Full-H": {
+        "groups": [
+          "R1",
+          "R3",
+          "R9",
+          "A0"
+        ],
+        "H": 0.03868606161051977,
+        "all": 0.37325323243473196
+      },
+      "FA-JOINT-Full": {
+        "groups": [
+          "R2",
+          "R3",
+          "R7",
+          "A7"
+        ],
+        "H": 0.02368202386401952,
+        "all": 0.09917541732159274
+      },
+      "FA-JOINT-Full-prune": {
+        "groups": [
+          "R2",
+          "R3",
+          "R7",
+          "A7"
+        ],
+        "H": 0.02368202386401952,
+        "all": 0.09917541732159274
+      },
+      "FA-Independent-Full": {
+        "groups": [
+          "R1",
+          "R5",
+          "R7",
+          "R8"
+        ],
+        "H": 0.01976206577906961,
+        "all": 0.1839804399639131
+      },
+      "FA-JOINT": {
+        "groups": [
+          "R9",
+          "A6",
+          "A7",
+          "A8",
+          "A9"
+        ],
+        "H": 0.058542720089431566,
+        "all": 0.6041571808679306
+      },
+      "Force-Gradient": {
+        "groups": [
+          "R2",
+          "R6",
+          "R8",
+          "R9"
+        ],
+        "H": 0.0325873757963224,
+        "all": 0.1501494836067765
+      },
+      "FA-Independent": {
+        "groups": [
+          "R5",
+          "R7",
+          "R8",
+          "R9"
+        ],
+        "H": 0.03879617816710951,
+        "all": 0.11644182781752599
+      },
+      "Random_01": {
+        "groups": [
+          "R0",
+          "R2",
+          "R7",
+          "R9"
+        ],
+        "H": 0.03898114607075209,
+        "all": 0.23519268086722855
+      },
+      "Random_02": {
+        "groups": [
+          "R4",
+          "A1",
+          "A5",
+          "A8",
+          "A9"
+        ],
+        "H": 0.07024464635131185,
+        "all": 0.5760796963400772
+      },
+      "Random_03": {
+        "groups": [
+          "R1",
+          "R6",
+          "R8",
+          "A7"
+        ],
+        "H": 0.09117608224380923,
+        "all": 0.24369312806851995
+      },
+      "RandomFill_01": {
+        "groups": [
+          "R1",
+          "R4",
+          "R5",
+          "A8"
+        ],
+        "H": 0.03199338306951233,
+        "all": 0.1672490366179527
+      },
+      "RandomFill_02": {
+        "groups": [
+          "R1",
+          "S2",
+          "A4"
+        ],
+        "H": 0.10709480738602509,
+        "all": 0.23524033570646247
+      },
+      "RandomFill_03": {
+        "groups": [
+          "S9",
+          "A4",
+          "A8"
+        ],
+        "H": 0.07401563990386187,
+        "all": 0.21489190201120345
+      }
+    }
+  }
+}

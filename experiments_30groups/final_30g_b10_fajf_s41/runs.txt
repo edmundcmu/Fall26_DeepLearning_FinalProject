@@ -1,0 +1,9 @@
+# AWS finals at the 10% budget (34,304): prereg addendum A5, in priority order.
+# Written by python -m src.fa_joint_full plan from /home/ubuntu/uma-data/runs/fa_joint_full_b10.
+# SELECTION_CONFIG=configs/adapter_selection_30g_L1000_b10.yaml. Tier 1 (FA-JOINT, Force-Gradient, Random_01, Random_02, Random_03) runs on Benny's machine.
+FA-JOINT-Full-H       --mask /home/ubuntu/uma-data/runs/fa_joint_full_b10/FA-JOINT-Full-H.json
+RandomFill_01         --mask experiments_30groups/random_lora_30g_fill_b10/RandomFill_01.json
+RandomFill_02         --mask experiments_30groups/random_lora_30g_fill_b10/RandomFill_02.json
+RandomFill_03         --mask experiments_30groups/random_lora_30g_fill_b10/RandomFill_03.json
+# FA-JOINT-Full-H-core: none (FA-JOINT-Full-H has no groups with a* = 0, or none with a* > 0)
+FA-JOINT-Full         --mask /home/ubuntu/uma-data/runs/fa_joint_full_b10/FA-JOINT-Full.json
