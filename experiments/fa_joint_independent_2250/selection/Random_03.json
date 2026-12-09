@@ -1,0 +1,50 @@
+{
+  "method": "Random_03",
+  "group_ids": [
+    "R_late",
+    "S_early",
+    "A_early"
+  ],
+  "mask": [
+    0,
+    1,
+    1,
+    0,
+    1,
+    0
+  ],
+  "total_params": 171520,
+  "budget": 171520,
+  "coefficients": {
+    "R_late": 1.0,
+    "S_early": 1.0,
+    "A_early": 1.0
+  },
+  "J_selector_dev": 0.8408770846835438,
+  "J_empty": 0.9235410038815921,
+  "fit_set": [
+    "probe_pool"
+  ],
+  "probe_seed": 41,
+  "log": [
+    {
+      "name": "random_03",
+      "candidate_index": 4,
+      "groups": [
+        "R_late",
+        "S_early",
+        "A_early"
+      ],
+      "trainable_parameters": 171520
+    }
+  ],
+  "inputs_sha256": {
+    "u0.npz": "55fc3254fe1e11aa7dafc200fe0eb4af8279fcc17c470192660ff1ad412c66ab",
+    "R_early_seed41/response.npz": "cdf4a12dd43a1fda0f1090c20f82b336c7bacdac1767be435c7ab8060f64606b",
+    "R_late_seed41/response.npz": "5f4929fb2bef907ce12a2a2c35b34a21b4c6d1599f4c4fc74e6322c33d2dde4f",
+    "S_early_seed41/response.npz": "9590d116c156b27c48f7fae74e6a712e525ae592d19893f5d1c1700ddcced985",
+    "S_late_seed41/response.npz": "003b0ae855ead1bfb86270ac3227dc4c80e565fae2d0b64d940c25c0a02b0373",
+    "A_early_seed41/response.npz": "2abb37bb2b48d466301f5ee456207f1028394dad50379a99b0fefe0223b3d41a",
+    "A_late_seed41/response.npz": "cd70b14d6f8e183c9684f0760ab410d063017b302a09377a2f5eb6660d695d8a"
+  }
+}
