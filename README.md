@@ -1,6 +1,11 @@
 # Fall26_DeepLearning_FinalProject
 This is the final project of Fall 2026 11-785 Introduction to Deep Learning.
 
+## Results
+
+What we ran, what we found and why the plan changed, from the midterm hypothesis to the latest
+runs: **[docs/EXPERIMENT_HISTORY.md](docs/EXPERIMENT_HISTORY.md)**.
+
 ## Environment setup
 
 Run the following commands from the project root to create and activate the Conda environment:
