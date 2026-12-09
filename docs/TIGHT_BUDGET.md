@@ -1,6 +1,6 @@
 # Tight-budget experiments (10% and 25%)
 
-Branch `edmund/tight-budget-sh`. The decisions are fixed in advance in
+Branch `edmund/tight-budget-fa-joint-full` (named `edmund/tight-budget-sh` until 2026-12-08, when SH was dropped). The decisions are fixed in advance in
 [PREREG_TIGHT_BUDGET.md](PREREG_TIGHT_BUDGET.md). This file explains what runs and how to run it.
 
 ## Current plan (2026-12-07): FA-JOINT-Full-H is the primary new method

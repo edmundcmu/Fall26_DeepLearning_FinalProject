@@ -231,3 +231,42 @@ Written while the Full LoRA was still training, before any Full-LoRA response wa
     R0 R9 A4 A7 at 10% (core R0 R9) and ten groups at 25% (core again R0 R9). Every Eq. 2 row gives
     FA-JOINT's committed masks, and greedy ranks first among all maximal masks on H rows.
   - These are probe results, not Full-LoRA results.
+
+**A6. 2026-12-08, about 23:00 EST. Seed-42 repeat of the seed-41 Tier-1 set.** Written after every
+seed-41 final at both budgets had been seen, and before any seed-42 final finished.
+- **Seed-41 verdict (final, unchanged by anything below).** FA-JOINT-Full-H fails level 1 and
+  level 2. Its H-force MAE is above the mean of the six random masks at both budgets (+4.6% at 10%,
+  +3.3% at 25%) and above the mean of Random_01–03 alone (+1.9%, +3.6%). It is below one of six
+  random masks at 10% and none at 25%.
+- **What.** Benny's seed-41 set (`results/tight_budget_seed41` on
+  `benny/tight-budget-10-25-seed41-results`) is trained again with `--seed 42`, and nothing else:
+  FA-JOINT, Force-Gradient, FA-Independent and Random_01–03, at both budgets. Same mask files
+  (identical at `32dc7c2` and `24b48bd`), same budget configs, same training and evaluation code
+  (`src/train.py`, `src/evaluate.py` and `scripts/run_suite.sh` are identical at `32dc7c2`, Benny's
+  runs, and `24b48bd`, the AWS runs). Only the adapter initialisation and the frame order change.
+  - Benny: 25%.
+  - AWS: 10%, two suites at once on the one GPU, started 2026-12-09 03:52 UTC.
+    `final_30g_b10_s42_a`: FA-JOINT, Random_01, Random_03. `final_30g_b10_s42_b`: Random_02,
+    Force-Gradient, FA-Independent.
+  - FA-JOINT-Full-H, FA-JOINT-Full and RandomFill_01–03 get no seed-42 run. FA-JOINT-Full-H's
+    verdict rests on seed 41 alone.
+  - Earlier AWS suites with another list (FA-JOINT-Full-H first) were started at 03:38 UTC and
+    stopped before producing any result: the 25% one at 03:40 UTC during its U0 evaluation, the 10%
+    one at 03:52 UTC at step 3,099 of 27,000 of FA-JOINT-Full-H, before any checkpoint_val
+    evaluation. Their directories are kept as `*.stopped` and are not analysed.
+- **Why.** IDL §4.3 planned paired seed repeats (`final_training.repeat_seeds`). In short runs, A3
+  found the seed noise of a mask about as large as the spread between masks (r_U 0.74 and 1.52).
+  The seed-41 final H-force MAEs of all 11 masks at a budget lie within 1.7 meV/Å (10%) and
+  0.7 meV/Å (25%) of each other. One seed cannot separate a mask effect from seed noise. The repeat
+  covers the same set at both budgets; it is not a re-run of one arm to improve it.
+- **Cutoff.** Seed-42 runs that finish by 2026-12-09 12:00 EST enter the analysis. Unfinished runs
+  are reported as unfinished. The AWS instance stops at the cutoff. No third seed.
+- **Reported, whatever the outcome.**
+  - Per mask: seed-41 and seed-42 H-force MAE, and their difference.
+  - The seed-to-seed difference within a mask, compared with the spread between masks.
+  - FA-JOINT, Force-Gradient and FA-Independent against Random_01–03 at seed 42 and on the
+    two-seed mean (rank and relative difference; described, not tested, as in the body).
+  - The post-hoc J vs final H Spearman (A5's J values) at seed 42 and on the two-seed mean, over
+    these six masks.
+- **What had been seen.** All seed-41 finals at 10% and 25%, 11 masks per budget. No seed-42
+  result.
