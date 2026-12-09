@@ -1,0 +1,96 @@
+{
+  "method": "FA-Independent",
+  "group_ids": [
+    "R_early",
+    "R_late",
+    "A_early",
+    "A_late"
+  ],
+  "mask": [
+    1,
+    1,
+    0,
+    0,
+    1,
+    1
+  ],
+  "total_params": 143360,
+  "budget": 171520,
+  "coefficients": {
+    "R_early": 0.009843851751528453,
+    "R_late": 1.0,
+    "A_early": 0.0,
+    "A_late": 0.0
+  },
+  "J_selector_dev": 0.24548702414118045,
+  "J_empty": 0.9235419581702101,
+  "fit_set": [
+    "probe_pool"
+  ],
+  "probe_seed": 42,
+  "log": [
+    {
+      "rank": 1,
+      "group": "R_late",
+      "J_single": 0.24613968614204745,
+      "a_single": 1.0,
+      "gain": 1.7071629839419422e-05,
+      "cost": 39680,
+      "decision": "added"
+    },
+    {
+      "rank": 2,
+      "group": "A_late",
+      "J_single": 0.44172421472978024,
+      "a_single": 1.0,
+      "gain": 1.5056804482513434e-05,
+      "cost": 32000,
+      "decision": "added"
+    },
+    {
+      "rank": 3,
+      "group": "A_early",
+      "J_single": 0.4981114962986755,
+      "a_single": 1.0,
+      "gain": 1.3294701933485456e-05,
+      "cost": 32000,
+      "decision": "added"
+    },
+    {
+      "rank": 4,
+      "group": "R_early",
+      "J_single": 0.42693775460817085,
+      "a_single": 1.0,
+      "gain": 1.2515226904285264e-05,
+      "cost": 39680,
+      "decision": "added"
+    },
+    {
+      "rank": 5,
+      "group": "S_early",
+      "J_single": 0.30442314992435854,
+      "a_single": 1.0,
+      "gain": 6.201109858231687e-06,
+      "cost": 99840,
+      "decision": "skipped: over budget"
+    },
+    {
+      "rank": 6,
+      "group": "S_late",
+      "J_single": 0.3341916341206472,
+      "a_single": 0.9968502852980493,
+      "gain": 5.902947957227194e-06,
+      "cost": 99840,
+      "decision": "skipped: over budget"
+    }
+  ],
+  "inputs_sha256": {
+    "u0.npz": "8fdf1dd564e8420246b8ba1c500492e8d4171b7f544426ecd1e6b10032f58895",
+    "R_early_seed42/response.npz": "6e0ba329dada3a1c454d2e8fc3332a1ea160927aeb61de95e9ca7cb3f2b82e3c",
+    "R_late_seed42/response.npz": "44f3ed5c993b1d4915552e8653a570a80cb185f342fa5e5d1734061a52270ac6",
+    "S_early_seed42/response.npz": "d5d69a16a0858934db890e247779976522d393de048c378924eda0eea9b2fa64",
+    "S_late_seed42/response.npz": "67f9801529ee5ee45f4089cde0d41790a8d2a030e9954612bd366fa056ca6d8a",
+    "A_early_seed42/response.npz": "c83d053e746d183c1b3ce0f1a49c228c5845bb36d7bafba854a32e8115c29c98",
+    "A_late_seed42/response.npz": "41fc162cbb5ba32963e573b682ad5e15e2eca90709d1cb10afefdf27d6f36181"
+  }
+}

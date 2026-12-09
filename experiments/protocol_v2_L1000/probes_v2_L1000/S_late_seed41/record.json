@@ -1,0 +1,16 @@
+{
+  "group_id": "S_late",
+  "seed": 41,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 99840,
+  "max_relative_update": 0.012099644169211388,
+  "mean_train_loss": 0.17555186406412127,
+  "train_seconds": 192.12377474100003,
+  "wall_seconds": 238.8425337939999,
+  "peak_gpu_bytes": 14456240128,
+  "path": "S_late_seed41/response.npz",
+  "adapter_path": "S_late_seed41/train/final_adapters.pt"
+}

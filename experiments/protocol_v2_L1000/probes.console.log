@@ -1,0 +1,17 @@
+WARNING:root:If 'dataset_list' is provided in the config, the code assumes that each dataset maps to itself. Please use 'dataset_mapping' as 'dataset_list' is deprecated and will be removed in the future.
+U0 ready: probe_pool 50, probe_extra_a 50, probe_extra_b 50, selector_dev 466
+/home/ubuntu/miniconda3/envs/uma/lib/python3.12/site-packages/fairchem/core/models/uma/escn_moe.py:201: UserWarning: var(): degrees of freedom is <= 0. Correction should be strictly less than the reduction factor (input numel divided by output numel). (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/native/ReduceOps.cpp:1861.)
+  for x in self.global_mole_tensors.expert_mixing_coefficients.var(
+probe R_early seed 41: 228 s, max ||BA||/||W|| 1.88e-02
+probe R_late seed 41: 228 s, max ||BA||/||W|| 1.28e-02
+probe S_early seed 41: 238 s, max ||BA||/||W|| 6.54e-03
+probe S_late seed 41: 239 s, max ||BA||/||W|| 1.21e-02
+probe A_early seed 41: 230 s, max ||BA||/||W|| 6.82e-02
+probe A_late seed 41: 230 s, max ||BA||/||W|| 2.60e-02
+probe R_early seed 42: 229 s, max ||BA||/||W|| 2.05e-02
+probe R_late seed 42: 230 s, max ||BA||/||W|| 1.31e-02
+probe S_early seed 42: 240 s, max ||BA||/||W|| 6.22e-03
+probe S_late seed 42: 240 s, max ||BA||/||W|| 1.64e-02
+probe A_early seed 42: 232 s, max ||BA||/||W|| 8.59e-02
+probe A_late seed 42: 232 s, max ||BA||/||W|| 2.93e-02
+12 probes in runs/probes_v2_L1000/index.json

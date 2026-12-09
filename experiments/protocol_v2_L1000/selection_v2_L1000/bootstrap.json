@@ -1,0 +1,34 @@
+{
+  "resamples": 1000,
+  "seed": 11785,
+  "unit": "fit-set frame",
+  "fit_set": [
+    "probe_pool"
+  ],
+  "selections": {
+    "FA-JOINT": [
+      {
+        "groups": [
+          "R_early",
+          "R_late",
+          "A_early",
+          "A_late"
+        ],
+        "count": 1000,
+        "fraction": 1.0
+      }
+    ],
+    "FA-Independent": [
+      {
+        "groups": [
+          "R_early",
+          "R_late",
+          "A_early",
+          "A_late"
+        ],
+        "count": 1000,
+        "fraction": 1.0
+      }
+    ]
+  }
+}

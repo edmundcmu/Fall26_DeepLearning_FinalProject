@@ -1,0 +1,16 @@
+{
+  "group_id": "S_early",
+  "seed": 41,
+  "steps": 1000,
+  "batch_size": 1,
+  "lr": 0.0001,
+  "cap_hits": 0,
+  "trainable_params": 99840,
+  "max_relative_update": 0.006536287255585194,
+  "mean_train_loss": 0.166920384337787,
+  "train_seconds": 191.09206286899996,
+  "wall_seconds": 237.82179594499996,
+  "peak_gpu_bytes": 14284044800,
+  "path": "S_early_seed41/response.npz",
+  "adapter_path": "S_early_seed41/train/final_adapters.pt"
+}
