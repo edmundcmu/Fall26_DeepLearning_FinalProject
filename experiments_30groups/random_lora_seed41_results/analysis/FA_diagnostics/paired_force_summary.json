@@ -1,0 +1,18 @@
+{
+  "H": {
+    "frames": 299,
+    "frames_without_species": 167,
+    "independent_lower_frames": 112,
+    "joint_lower_frames": 187,
+    "ties": 0,
+    "frame_weighting": "equal per frame"
+  },
+  "Cu": {
+    "frames": 466,
+    "frames_without_species": 0,
+    "independent_lower_frames": 466,
+    "joint_lower_frames": 0,
+    "ties": 0,
+    "frame_weighting": "equal per frame"
+  }
+}

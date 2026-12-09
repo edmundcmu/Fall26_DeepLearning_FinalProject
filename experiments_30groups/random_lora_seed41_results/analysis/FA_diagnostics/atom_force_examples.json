@@ -1,0 +1,17 @@
+{
+  "selection": "Among checkpoint_val frames containing H, two extremes of per-frame H MAE difference (FA-Independent minus FA-JOINT); illustrative, not representative.",
+  "examples": [
+    {
+      "source_index": 68,
+      "n_H": 2,
+      "FA_JOINT_mean_H_force_error_norm": 0.06458512493108498,
+      "FA_Independent_mean_H_force_error_norm": 0.05483475884170868
+    },
+    {
+      "source_index": 1497,
+      "n_H": 2,
+      "FA_JOINT_mean_H_force_error_norm": 0.041475673653979764,
+      "FA_Independent_mean_H_force_error_norm": 0.05909960598753712
+    }
+  ]
+}

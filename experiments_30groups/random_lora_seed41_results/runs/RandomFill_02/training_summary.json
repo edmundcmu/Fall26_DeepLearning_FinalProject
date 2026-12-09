@@ -1,0 +1,8 @@
+{
+  "best_step": 22500,
+  "best_val_loss": 0.02421003845837328,
+  "best_adapters": "/home/ubuntu/runs/random30_2250_seed41_56dcb9e/RandomFill_02/best_adapters.pt",
+  "trainable_params": 171520,
+  "wall_seconds_this_invocation": 6603.080596046995,
+  "peak_gpu_bytes": 14750290944
+}

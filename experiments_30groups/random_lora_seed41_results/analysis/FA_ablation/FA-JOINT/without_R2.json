@@ -1,0 +1,62 @@
+{
+  "method": "FA-JOINT",
+  "removed_group": "R2",
+  "remaining_groups": [
+    "R0",
+    "R1",
+    "R3",
+    "R8",
+    "R9",
+    "S4",
+    "S5",
+    "S9",
+    "A0",
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "A9"
+  ],
+  "removed_params": 7936,
+  "baseline_objective": 0.03258842940446219,
+  "ablated_objective": 0.03821093325352728,
+  "delta_objective": 0.00562250384906509,
+  "metrics": {
+    "n_configurations": 466,
+    "forces": {
+      "H": {
+        "n_atoms": 598,
+        "n_components": 1794,
+        "mae_eV_per_A": 0.008704651431642743,
+        "rmse_eV_per_A": 0.013025858988146795,
+        "configuration_mean_mae_eV_per_A": 0.008704651431642741
+      },
+      "Cu": {
+        "n_atoms": 25164,
+        "n_components": 75492,
+        "mae_eV_per_A": 0.0052398193868979535,
+        "rmse_eV_per_A": 0.0069160563390523,
+        "configuration_mean_mae_eV_per_A": 0.005239819386897954
+      },
+      "all": {
+        "n_atoms": 25762,
+        "n_components": 77286,
+        "mae_eV_per_A": 0.005320246743576681,
+        "rmse_eV_per_A": 0.0071175888730724115,
+        "configuration_mean_mae_eV_per_A": 0.005314613256943605
+      }
+    },
+    "raw_energy_mae_eV_per_configuration": 1.5016527206444925,
+    "raw_energy_rmse_eV_per_configuration": 1.8632275272854188,
+    "raw_energy_mae_eV_per_atom": 0.026821363528154153,
+    "train_offset_aligned_energy_mae_eV_per_configuration": 0.13141186771356053,
+    "train_offset_aligned_energy_rmse_eV_per_configuration": 0.13358557228700169,
+    "normalized_objective": 0.03821093325352728
+  },
+  "elapsed_prediction_seconds": 37.49157502900198,
+  "adapter_sha256": "9e47d275cc77a2d1c29b66fbe634f2472bb45cad9f3f94425782d8ae8b404625"
+}
