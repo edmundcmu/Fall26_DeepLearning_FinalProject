@@ -1,0 +1,76 @@
+WARNING:root:If 'dataset_list' is provided in the config, the code assumes that each dataset maps to itself. Please use 'dataset_mapping' as 'dataset_list' is deprecated and will be removed in the future.
+predicted 100/466
+predicted 200/466
+predicted 300/466
+predicted 400/466
+{
+  "n_configurations": 466,
+  "forces": {
+    "H": {
+      "n_atoms": 598,
+      "n_components": 1794,
+      "mae_eV_per_A": 0.009247139060398618,
+      "rmse_eV_per_A": 0.014288461225726757,
+      "configuration_mean_mae_eV_per_A": 0.009247139060398618
+    },
+    "Cu": {
+      "n_atoms": 25164,
+      "n_components": 75492,
+      "mae_eV_per_A": 0.00548670959258283,
+      "rmse_eV_per_A": 0.007111973580084951,
+      "configuration_mean_mae_eV_per_A": 0.005486709592582831
+    },
+    "all": {
+      "n_atoms": 25762,
+      "n_components": 77286,
+      "mae_eV_per_A": 0.005573998499568074,
+      "rmse_eV_per_A": 0.00735833815468768,
+      "configuration_mean_mae_eV_per_A": 0.005571913576033481
+    }
+  },
+  "raw_energy_mae_eV_per_configuration": 1.5150186897034723,
+  "raw_energy_rmse_eV_per_configuration": 1.884298288890685,
+  "raw_energy_mae_eV_per_atom": 0.027057697799356233,
+  "train_offset_aligned_energy_mae_eV_per_configuration": 0.11031016106530481,
+  "train_offset_aligned_energy_rmse_eV_per_configuration": 0.11427305943182119,
+  "normalized_objective": 0.034427505113684066,
+  "label": "Force-Gradient",
+  "dataset": "checkpoint_val",
+  "model": "adapted",
+  "active_groups": [
+    "R2",
+    "R6",
+    "R8",
+    "R9"
+  ],
+  "trainable_params": 31744,
+  "adapters": "/home/ubuntu/uma-data/runs/final_30g_b10_s42_b/Force-Gradient/best_adapters.pt",
+  "adapters_sha256": "6ca71d634fe9c6f84d5ba071ce33b8f6f47c8253623934f1ce2014218fc0afd9",
+  "adapter_metadata": {
+    "step": 25875,
+    "val_loss": 0.03442756475638538,
+    "seed": 42
+  },
+  "checkpoint_sha256": "c30034edbf2e127f703f814cacb632661767da99b3e71c5b2ee5290510a52d68",
+  "task": "oc20",
+  "inference_settings": "traineval",
+  "calibration_sha256": "908cea92780c4a947d5cd774c8155940c78a54b2a0612f337ef997346f93737b",
+  "energy_offsets_eV": {
+    "H2Cu54": -2.4441747235946902,
+    "Cu54": -0.12993792256461048
+  },
+  "config_sha256": "e8e7b0465c6d51f40bda08af6871ee55eab78bf477080c1ce7370c1d83c6b5a4",
+  "selector_split_sha256": "3b09a5151071606b9ac178c6e8a80c2f0467368ce79b339a7246fc76465f57b6",
+  "prepared_manifest_sha256": "972eb548eda583406bf3de72db827e63ddec0a3704e402c1da0b2078d9a3767b",
+  "selection_record_sha256": null,
+  "metric_source": "experiments/uma_cuh_baseline/scripts/common.py",
+  "metric_source_sha256": "69b296d3f0b3b5dd04873d1ba7f92eecc6373bc8bc65fdc56158793ef43a6542",
+  "git_commit": "24b48bd4301dd9662add3817b580c24cffce9640",
+  "device": "cuda",
+  "cuda_device": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "peak_gpu_allocated_bytes": 9840908800,
+  "elapsed_prediction_seconds": 57.489172554000106,
+  "fairchem_version": "2.24.0",
+  "torch_version": "2.13.0+cu130"
+}
+EVALUATION_EXIT_CODE=0

@@ -1,0 +1,70 @@
+{
+  "n_configurations": 466,
+  "forces": {
+    "H": {
+      "n_atoms": 598,
+      "n_components": 1794,
+      "mae_eV_per_A": 0.009640215775606488,
+      "rmse_eV_per_A": 0.013974038126694873,
+      "configuration_mean_mae_eV_per_A": 0.009640215775606486
+    },
+    "Cu": {
+      "n_atoms": 25164,
+      "n_components": 75492,
+      "mae_eV_per_A": 0.006337821206226144,
+      "rmse_eV_per_A": 0.008397469296451904,
+      "configuration_mean_mae_eV_per_A": 0.006337821206226143
+    },
+    "all": {
+      "n_atoms": 25762,
+      "n_components": 77286,
+      "mae_eV_per_A": 0.006414477985687734,
+      "rmse_eV_per_A": 0.008568161588265896,
+      "configuration_mean_mae_eV_per_A": 0.006410082369760577
+    }
+  },
+  "raw_energy_mae_eV_per_configuration": 1.5010551672300285,
+  "raw_energy_rmse_eV_per_configuration": 1.86442830049919,
+  "raw_energy_mae_eV_per_atom": 0.026809687763371875,
+  "train_offset_aligned_energy_mae_eV_per_configuration": 0.12850791405202425,
+  "train_offset_aligned_energy_rmse_eV_per_configuration": 0.13152128140792602,
+  "normalized_objective": 0.043714254813806065,
+  "label": "Random_03",
+  "dataset": "checkpoint_val",
+  "model": "adapted",
+  "active_groups": [
+    "R1",
+    "R6",
+    "R8",
+    "A7"
+  ],
+  "trainable_params": 30208,
+  "adapters": "/home/ubuntu/uma-data/runs/final_30g_b10_s42_a/Random_03/best_adapters.pt",
+  "adapters_sha256": "1e27cfb6d2aff1f73b03c1759e67bc4c71481a910f0f03c61d9dfd3ede9dd5d1",
+  "adapter_metadata": {
+    "step": 25875,
+    "val_loss": 0.04371431778110143,
+    "seed": 42
+  },
+  "checkpoint_sha256": "c30034edbf2e127f703f814cacb632661767da99b3e71c5b2ee5290510a52d68",
+  "task": "oc20",
+  "inference_settings": "traineval",
+  "calibration_sha256": "908cea92780c4a947d5cd774c8155940c78a54b2a0612f337ef997346f93737b",
+  "energy_offsets_eV": {
+    "H2Cu54": -2.4441747235946902,
+    "Cu54": -0.12993792256461048
+  },
+  "config_sha256": "e8e7b0465c6d51f40bda08af6871ee55eab78bf477080c1ce7370c1d83c6b5a4",
+  "selector_split_sha256": "3b09a5151071606b9ac178c6e8a80c2f0467368ce79b339a7246fc76465f57b6",
+  "prepared_manifest_sha256": "972eb548eda583406bf3de72db827e63ddec0a3704e402c1da0b2078d9a3767b",
+  "selection_record_sha256": null,
+  "metric_source": "experiments/uma_cuh_baseline/scripts/common.py",
+  "metric_source_sha256": "69b296d3f0b3b5dd04873d1ba7f92eecc6373bc8bc65fdc56158793ef43a6542",
+  "git_commit": "24b48bd4301dd9662add3817b580c24cffce9640",
+  "device": "cuda",
+  "cuda_device": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "peak_gpu_allocated_bytes": 9839339008,
+  "elapsed_prediction_seconds": 58.559388268000475,
+  "fairchem_version": "2.24.0",
+  "torch_version": "2.13.0+cu130"
+}

@@ -1,0 +1,8 @@
+{
+  "best_step": 25875,
+  "best_val_loss": 0.04608011194907519,
+  "best_adapters": "/home/ubuntu/uma-data/runs/final_30g_b10_s42_a/FA-JOINT/best_adapters.pt",
+  "trainable_params": 33536,
+  "wall_seconds_this_invocation": 9541.579470992001,
+  "peak_gpu_bytes": 13501869568
+}

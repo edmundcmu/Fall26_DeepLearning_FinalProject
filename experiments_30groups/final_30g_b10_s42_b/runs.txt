@@ -1,0 +1,4 @@
+# Seed-42 repeat of Benny's seed-41 10% set (results/tight_budget_seed41), suite b of 2. Code 24b48bd4301dd9662add3817b580c24cffce9640.
+Random_02       --mask experiments_30groups/random_lora_30g_b10/Random_02.json --seed 42
+Force-Gradient  --mask experiments_30groups/selection_30g_L1000_b10/Force-Gradient.json --seed 42
+FA-Independent  --mask experiments_30groups/selection_30g_L1000_b10/FA-Independent.json --seed 42

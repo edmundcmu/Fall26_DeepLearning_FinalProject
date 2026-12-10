@@ -1,0 +1,8 @@
+{
+  "best_step": 25875,
+  "best_val_loss": 0.03442756475638538,
+  "best_adapters": "/home/ubuntu/uma-data/runs/final_30g_b10_s42_b/Force-Gradient/best_adapters.pt",
+  "trainable_params": 31744,
+  "wall_seconds_this_invocation": 9562.561920336999,
+  "peak_gpu_bytes": 13505232896
+}
