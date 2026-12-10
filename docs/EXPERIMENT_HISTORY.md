@@ -1,6 +1,6 @@
 # Experiment history: from the FA-JOINT idea to the tight-budget tests
 
-Last updated 2026-12-09. Cells marked **TBD** wait for runs that have not finished yet (seed 42).
+Last updated 2026-12-09, after the seed-42 runs finished.
 
 This file tells the story of the experiments in the order they happened. For each stage it says
 what we expected, what we ran, what we found, and why we changed course. Every number comes from
@@ -17,10 +17,11 @@ parameter budget. So far it has not:
   ended within the same narrow range.
 - At 10% and 25% of the parameters (seed 41), FA-JOINT was worse than every random choice. Our
   revised method, FA-JOINT-Full-H, was also no better than random.
+- With a second training seed (seed 42), no selector is below the random mean at both budgets.
 
 The differences between masks (at most 1.7 meV/Å) are small next to the effect of adapting at all
-(about 28 meV/Å), and part of them may be training noise. A second training seed (seed 42) is
-running to measure that noise.
+(about 28 meV/Å). The second seed shows that at 10% they are mostly training noise, while at 25%
+they are real.
 
 ## Terms used below
 
@@ -292,7 +293,7 @@ success levels.
   - 25%: ρ = −0.49 (−0.52 without them).
   - Lower J goes with slightly *higher* error, the wrong sign, and neither value is significant.
 
-## Stage 5. Seed-42 repeat (addendum A6, running)
+## Stage 5. Seed-42 repeat (addendum A6)
 
 **Why.** Every comparison above uses one training seed. In Stage 4b, a second seed moved a mask's
 short-run score about as much as switching masks. One seed therefore cannot separate a mask
@@ -304,27 +305,39 @@ trained again with `--seed 42`. Nothing else changes: same masks, configs and co
 - The AWS instance trains the 10% runs, as two suites at once.
 - FA-JOINT-Full-H, FA-JOINT-Full and RandomFill get no seed-42 run, so the primary's verdict
   rests on seed 41.
-- Runs that finish by 2026-12-09 12:00 EST enter the analysis.
+- Runs that finish by 2026-12-09 12:00 EST enter the analysis. All 12 did; the last AWS run
+  finished at 06:56 EST.
 
 **H-force MAE (meV/Å), checkpoint_val.**
 
 | Mask | 10% seed 41 | 10% seed 42 | 10% mean | 25% seed 41 | 25% seed 42 | 25% mean |
 |---|---:|---:|---:|---:|---:|---:|
-| FA-JOINT | 9.854 | TBD | TBD | 8.594 | TBD | TBD |
-| Force-Gradient | 9.217 | TBD | TBD | 8.752 | TBD | TBD |
-| FA-Independent | 9.385 | TBD | TBD | 8.747 | TBD | TBD |
-| Random_01 | 9.411 | TBD | TBD | 8.249 | TBD | TBD |
-| Random_02 | 8.895 | TBD | TBD | 8.048 | TBD | TBD |
-| Random_03 | 9.444 | TBD | TBD | 8.375 | TBD | TBD |
+| FA-JOINT | 9.854 | 9.080 | 9.467 | 8.594 | 8.281 | 8.438 |
+| Force-Gradient | 9.217 | 9.247 | 9.232 | 8.752 | 8.507 | 8.630 |
+| FA-Independent | 9.385 | 9.298 | 9.341 | 8.747 | 8.603 | 8.675 |
+| Random_01 | 9.411 | 9.170 | 9.291 | 8.249 | 8.219 | 8.234 |
+| Random_02 | 8.895 | 9.139 | 9.017 | 8.048 | 7.906 | 7.977 |
+| Random_03 | 9.444 | 9.640 | 9.542 | 8.375 | 8.558 | 8.466 |
+| *Mean of Random_01–03* | *9.250* | *9.317* | *9.283* | *8.224* | *8.228* | *8.226* |
 
-**To report when the runs finish (all decided in A6).**
+**Reported items (all decided in A6).**
 
 | Item | 10% | 25% |
 |---|---|---|
-| Seed-to-seed difference within a mask (mean absolute), against the spread between masks | TBD | TBD |
-| FA-JOINT, Force-Gradient, FA-Independent vs Random_01–03 at seed 42 (rank, % difference) | TBD | TBD |
-| The same on the two-seed mean | TBD | TBD |
-| Post-hoc J vs final H-force MAE over these six masks (seed 42 / two-seed mean) | TBD | TBD |
+| Seed-to-seed difference within a mask (mean absolute), against the spread between masks | 0.26 meV/Å, against an SD of 0.31 (seed 41) and 0.20 (seed 42); the two seeds rank the masks in unrelated orders (ρ = −0.03) | 0.18 meV/Å, against an SD of 0.29 and 0.26; similar rankings (ρ = 0.71) |
+| FA-JOINT, Force-Gradient, FA-Independent vs Random_01–03 at seed 42 (rank of 6, % vs random mean) | FA-JOINT 1st (−2.5%), Force-Gradient 4th (−0.7%), FA-Independent 5th (−0.2%) | FA-JOINT 3rd (+0.6%), Force-Gradient 4th (+3.4%), FA-Independent 6th (+4.6%) |
+| The same on the two-seed mean | Force-Gradient 2nd (−0.6%), FA-Independent 4th (+0.6%), FA-JOINT 5th (+2.0%) | FA-JOINT 3rd (+2.6%), Force-Gradient 5th (+4.9%), FA-Independent 6th (+5.5%) |
+| Post-hoc J vs final H-force MAE over these six masks (seed 42 / two-seed mean) | ρ = −0.03 / 0.37 | ρ = −0.37 / −0.54 |
+
+**Found.**
+- **At 10%, the seed matters as much as the mask.** FA-JOINT moved by 0.77 meV/Å, from the worst
+  of the six masks at seed 41 to the best at seed 42. One training run cannot rank masks at this
+  budget.
+- **At 25%, the differences between masks are real.** Seed noise is smaller than the spread
+  between masks, and Random_02 is the best mask at both seeds.
+- **No selector beats random on the two-seed mean at both budgets.** Only Force-Gradient at 10% is
+  below the Random_01–03 mean, by 0.6%, which is within the seed noise. At 25% all three
+  selectors are 2.6–5.5% above it.
 
 ## Where things stand
 
@@ -336,11 +349,11 @@ trained again with `--seed 42`. Nothing else changes: same masks, configs and co
 | FA-JOINT-Full-H beats random selection | Above the random mean at both budgets | Not supported (seed 41) |
 | Probe-based J predicts trained accuracy | ρ = −0.15 at 50%; wrong sign at 10% and 25% | Not supported |
 | Short real training predicts final H-force error | Reversed rankings in the gate (ρ ≈ −0.7) | Not supported |
-| Differences between masks exceed seed noise | Seed-42 repeat | TBD |
+| Differences between masks exceed seed noise | Seed-42 repeat: no at 10% (seed rankings unrelated), yes at 25% (ρ = 0.71) | Two seeds |
+| Any selector beats random with two seeds | None is below the Random_01–03 mean at both budgets | Not supported |
 
 ## Not done yet
 
-- **Seed-42 results** (above): TBD.
 - **Test set.** Adapted models have not been evaluated on the test family. U0 was evaluated on it
   once (2026-12-01), so its labels have been seen. Whether and when to evaluate the final models
   on it is a team decision: TBD.
@@ -360,4 +373,5 @@ trained again with `--seed 42`. Nothing else changes: same masks, configs and co
 | 4. Old methods and Random_01–03, seed 41 | `results/tight_budget_seed41/` |
 | 4. Full LoRA (30-group), FA-JOINT-Full, RandomFill, seed 41 | `experiments_30groups/full_lora_30g_s41/`, `fa_joint_full_*`, `final_30g_b{10,25}_fajf_s41/` ([README](../experiments_30groups/README_fa_joint_full_s41.md)) |
 | 4–5. Decisions and their timing | [PREREG_TIGHT_BUDGET.md](PREREG_TIGHT_BUDGET.md); how to run: [TIGHT_BUDGET.md](TIGHT_BUDGET.md) |
-| 5. Seed 42 | TBD (to be added when the runs finish) |
+| 5. Seed 42, 10% (AWS) | `experiments_30groups/final_30g_b10_s42_a/`, `final_30g_b10_s42_b/` |
+| 5. Seed 42, 25% (Benny) | `results/tight_budget_25_seed42/` |
